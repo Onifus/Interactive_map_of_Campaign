@@ -1,0 +1,71 @@
+export type MapLevel = "world" | "region" | "location";
+export type ToolId = "select" | "forest" | "road" | "marker" | "label";
+export type LayerId =
+  | "terrain"
+  | "states"
+  | "routes"
+  | "places"
+  | "labels"
+  | "notes";
+export type Mode = "GM" | "Player";
+export type MapStyle = "ink" | "parchment";
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Route {
+  id: string;
+  name: string;
+  kind: "trade" | "road" | "river" | "custom";
+  points: Point[];
+}
+
+export interface ForestPatch {
+  id: string;
+  name: string;
+  points: Point[];
+}
+
+export interface Building {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  kind: "inn" | "temple" | "market" | "house" | "keep";
+}
+
+export interface Settlement {
+  id: string;
+  name: string;
+  kind: "capital" | "city" | "village" | "fortress";
+  region: string;
+  x: number;
+  y: number;
+  population: number;
+  description: string;
+  buildings: Building[];
+}
+
+export interface WorldMarker {
+  id: string;
+  label: string;
+  kind: "ruin" | "cave" | "landmark" | "label";
+  x: number;
+  y: number;
+}
+
+export interface WorldData {
+  schemaVersion: 1;
+  name: string;
+  seed: number;
+  updatedAt: number;
+  settlements: Settlement[];
+  routes: Route[];
+  forests: ForestPatch[];
+  markers: WorldMarker[];
+  layers: Record<LayerId, boolean>;
+}
