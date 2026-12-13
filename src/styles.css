@@ -646,6 +646,16 @@ textarea:focus-visible {
   opacity: 0.8;
 }
 
+.settlement-village-common {
+  fill: #b7a876;
+  stroke: #756047;
+  stroke-width: 0.012;
+  stroke-dasharray: 0.04 0.025;
+}
+
+.village-hamlet-ground polygon { vector-effect: non-scaling-stroke; }
+.village-glyph-roads path { vector-effect: non-scaling-stroke; }
+
 .atlas-settlement-object { cursor: pointer; }
 .atlas-settlement-object:hover .atlas-settlement-marker circle { filter: brightness(1.16); }
 .atlas-settlement-object.is-selected .atlas-settlement-marker circle { stroke: #f0d7a7; stroke-width: 2.4; }

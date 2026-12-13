@@ -681,9 +681,15 @@ function SettlementObject({ settlement, detail, zoom, detailed, selected, onSele
   const showWall = zoom < 16;
   const villageSpread = detail ? Math.min(4, Math.max(1, 0.9 / Math.max(0.001, detail.radius))) : 1;
   const villageSpreadY = villageSpread * 1.8;
+  const showVillageGround = village && zoom >= 7 && zoom < 220;
   return <g className={`atlas-settlement-object ${village ? "is-village" : ""} ${selected ? "is-selected" : ""}`} data-map-object="settlement" data-settlement-id={settlement.id} data-settlement-group={settlement.group} onClick={(event) => { event.stopPropagation(); onSelect(synthetic); onOpen(synthetic); }}>
     {detailed && detail && <>
-      {village && <ellipse className="settlement-village-common" cx={settlement.x} cy={settlement.y} rx={Math.max(detail.radius * 0.14 * villageSpread, 22 / Math.max(1, zoom))} ry={Math.max(detail.radius * 0.1 * villageSpreadY, 14 / Math.max(1, zoom))} opacity={clamp((zoom - 3) / 2.5, 0.18, 0.82)} />}
+      {showVillageGround && <g className="village-hamlet-ground" opacity={clamp((zoom - 7) / 4, 0.22, 0.72)}>
+        <polygon points={pointsToPath(detail.boundary)} fill="#899568" stroke="#6e7c56" strokeWidth={Math.max(0.02, 5 / snapshot.metrics.metersPerWorldUnit)} />
+        {detail.fields.slice(0, 5).map((field, index) => <polygon key={`village-field-${index}`} points={pointsToPath(field)} fill="#b9aa70" opacity="0.62" stroke="#8f8057" strokeWidth={Math.max(0.014, 2 / snapshot.metrics.metersPerWorldUnit)} />)}
+        {detail.gardens.slice(0, 6).map((garden, index) => <polygon key={`village-garden-${index}`} points={pointsToPath(garden)} fill="#70865b" opacity="0.72" stroke="#526a4d" strokeWidth={Math.max(0.014, 2 / snapshot.metrics.metersPerWorldUnit)} />)}
+      </g>}
+      {village && <ellipse className="settlement-village-common" cx={settlement.x} cy={settlement.y} rx={Math.max(detail.radius * 0.46 * villageSpread, 48 / Math.max(1, zoom))} ry={Math.max(detail.radius * 0.26 * villageSpreadY, 32 / Math.max(1, zoom))} opacity={clamp((zoom - 3) / 2.5, 0.18, 0.82)} />}
       {showBlocks && <polygon points={pointsToPath(detail.boundary)} fill="#8b704e" opacity={detailOpacity * 0.14} stroke="#c39163" strokeWidth={Math.max(0.002, 12 / snapshot.metrics.metersPerWorldUnit)} />}
       {showBlocks && <g opacity={blockOpacity}>{detail.blocks.map((block, index) => <polygon key={`block-${index}`} points={pointsToPath(block)} fill="#a98a61" opacity="0.45" stroke="#715b46" strokeWidth={Math.max(0.001, 3 / snapshot.metrics.metersPerWorldUnit)} />)}</g>}
       {buildingOpacity > 0.01 && (!village || zoom >= 220) && <g opacity={buildingOpacity}>{buildings.map((building) => <BuildingObject key={building.id} building={building} onSelect={onSelectBuilding} />)}</g>}
@@ -713,22 +719,28 @@ function BuildingObject({ building, onSelect }: { building: LocalBuilding | Buil
 
 function villageGlyphPosition(building: LocalBuilding | Building, center: AzgaarPoint, radius: number, spreadX: number, spreadY: number, index: number, count: number): AzgaarPoint {
   const noise = (Math.abs(hashSeed(building.id)) % 1000) / 1000;
-  const angle = (Math.PI * 2 * index) / Math.max(1, count) + (noise - 0.5) * 0.72;
-  const ring = 0.46 + (index % 3) * 0.16 + noise * 0.12;
+  const laneCount = 3;
+  const lane = index % laneCount;
+  const row = Math.floor(index / laneCount);
+  const rows = Math.max(1, Math.ceil(count / laneCount));
+  const progress = rows === 1 ? 0.5 : row / (rows - 1);
+  const laneOffset = (lane - 1) * radius * spreadY * 0.16;
+  const curve = Math.sin(progress * Math.PI) * radius * spreadY * (lane === 1 ? 0.08 : 0.045);
   return {
-    x: center.x + Math.cos(angle) * radius * spreadX * 0.42 * ring,
-    y: center.y + Math.sin(angle) * radius * spreadY * 0.34 * ring,
+    x: center.x + (progress - 0.5) * radius * spreadX * 0.74 + (noise - 0.5) * radius * spreadX * 0.12,
+    y: center.y + laneOffset + curve + (noise - 0.5) * radius * spreadY * 0.08,
   };
 }
 
 function VillageRoadGlyphs({ buildings, center, radius, spreadX, spreadY, zoom }: { buildings: Array<LocalBuilding | Building>; center: AzgaarPoint; radius: number; spreadX: number; spreadY: number; zoom: number }) {
   const points = buildings.map((building, index) => villageGlyphPosition(building, center, radius, spreadX, spreadY, index, buildings.length));
-  const anchors = points.filter((_, index) => index % 3 === 0);
-  const ordered = [...points].sort((a, b) => Math.atan2(a.y - center.y, a.x - center.x) - Math.atan2(b.y - center.y, b.x - center.x));
-  const loop = ordered.length > 3 ? `M${ordered.map((point) => `${point.x} ${point.y}`).join("L")}L${ordered[0].x} ${ordered[0].y}` : "";
+  const lanes = [0, 1, 2].map((lane) => points.filter((_, index) => index % 3 === lane).sort((a, b) => a.x - b.x));
   return <g className="village-glyph-roads" opacity={0.78}>
-    {loop && <path d={loop} stroke="#76563f" strokeWidth={Math.max(0.014, 0.82 / Math.max(1, zoom))} strokeLinecap="round" strokeLinejoin="round" fill="none" opacity="0.72" />}
-    {anchors.map((point, index) => <path key={index} d={`M${center.x} ${center.y}Q${(center.x + point.x) / 2} ${(center.y + point.y) / 2} ${point.x} ${point.y}`} stroke="#76563f" strokeWidth={Math.max(0.014, 1.05 / Math.max(1, zoom))} strokeLinecap="round" fill="none" />)}
+    {lanes.filter((lane) => lane.length > 1).map((lane, index) => <path key={index} d={`M${lane.map((point) => `${point.x} ${point.y}`).join("L")}`} stroke="#76563f" strokeWidth={Math.max(0.014, 0.9 / Math.max(1, zoom))} strokeLinecap="round" strokeLinejoin="round" fill="none" />)}
+    {lanes[0].slice(0, Math.min(2, lanes[0].length)).map((point, index) => {
+      const partner = lanes[1][index];
+      return partner ? <path key={`cross-${index}`} d={`M${point.x} ${point.y}Q${(point.x + partner.x) / 2} ${(point.y + partner.y) / 2} ${partner.x} ${partner.y}`} stroke="#76563f" strokeWidth={Math.max(0.014, 0.72 / Math.max(1, zoom))} strokeLinecap="round" fill="none" opacity="0.74" /> : null;
+    })}
   </g>;
 }
 
@@ -738,7 +750,7 @@ function VillageHouseGlyph({ building, center, radius, spreadX, spreadY, zoom, i
   const glyphCenter = villageGlyphPosition(building, center, radius, spreadX, spreadY, index, count);
   const centerX = glyphCenter.x;
   const centerY = glyphCenter.y;
-  const size = 9.5 / Math.max(1, zoom);
+  const size = 13.5 / Math.max(1, zoom);
   const height = size * 0.78;
   const strokeWidth = Math.max(0.018, 0.92 / Math.max(1, zoom));
   const roof = building.kind === "market" ? "#9a654b" : building.kind === "warehouse" ? "#806951" : "#8d5d49";

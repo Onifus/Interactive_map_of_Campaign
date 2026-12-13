@@ -2,7 +2,7 @@
 
 ## 0.4.5 — 2026-12-14
 
-- Reworked village LOD into a compact organic settlement with a shared common, local loop/branch roads, gardens and roofed house glyphs.
+- Reworked village LOD into a compact organic settlement with an irregular common, fields/gardens, winding local lanes and roofed house glyphs.
 - Corrected village physical sizing and removed the oversized radial arrival-road impression.
 - Kept the selected village visible during focus so the map transitions continuously into the village instead of dropping back to an icon.
 - Added Playwright coverage for a generated village with houses, local roads and a persistent marker.
