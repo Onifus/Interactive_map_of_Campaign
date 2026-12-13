@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 — 2026-12-13
+
+- Replaced the separate world/location renderer path with one continuous global atlas.
+- Added schema version 2 terrain geometry for deterministic coastlines, islands and mountain ridges.
+- Added canvas terrain rendering with ocean texture, relief, forest LOD and high-density deep-zoom backing pixels.
+- Reworked settlements into world-anchored irregular footprints with connected roads, parcels and selectable buildings.
+- Added legacy world migration for missing terrain and old local building coordinates.
+- Added `npm run test:atlas` Playwright coverage for two seeds, cursor zoom, settlement LOD, building selection and reload persistence.
+
 ## 0.1.0 — 2026-12-09
 
 - Created Fantasy World Studio React/Vite foundation.
@@ -13,7 +22,7 @@
 - Reworked the map renderer toward the approved parchment/cartographer direction.
 - Added water and paper grain, contour relief, coastline edging, more terrain regions and a title cartouche.
 - Replaced flat tree triangles with varied multi-layer forest glyphs and expanded mountain ranges with ridge detail.
-- Increased local city-plan density with streets, walls, gates, roofs and a highlighted river.
+- Increased settlement LOD density with streets, walls, roofs and a highlighted river.
 
 ## 0.1.2 — 2026-12-11
 

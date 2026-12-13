@@ -15,6 +15,20 @@ export interface Point {
   y: number;
 }
 
+export interface TerrainMountainRange {
+  id: string;
+  name: string;
+  ridge: Point[];
+  breadth: number;
+  elevation: number;
+}
+
+export interface TerrainGeometry {
+  coastline: Point[];
+  islands: Point[][];
+  mountainRanges: TerrainMountainRange[];
+}
+
 export interface Route {
   id: string;
   name: string;
@@ -59,10 +73,11 @@ export interface WorldMarker {
 }
 
 export interface WorldData {
-  schemaVersion: 1;
+  schemaVersion: 2;
   name: string;
   seed: number;
   updatedAt: number;
+  terrain: TerrainGeometry;
   settlements: Settlement[];
   routes: Route[];
   forests: ForestPatch[];

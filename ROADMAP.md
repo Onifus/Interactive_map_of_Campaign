@@ -22,10 +22,10 @@
 
 ## Stage C — connected locations
 
-- [x] Location detail map surface
-- [x] Editable local buildings
+- [x] Continuous settlement LOD surface in the world map
+- [x] Editable global-coordinate buildings
 - [ ] Region submaps with independent geometry
-- [ ] Context-aware village, city and fortress generator
+- [x] Context-aware deterministic settlement footprint, roads and parcels
 - [ ] Regeneration locks and object-level provenance
 - [ ] Floors, interiors and dungeon maps
 
@@ -40,9 +40,11 @@
 ## Stage E — scale and polish
 
 - [x] Reference-driven parchment texture and layered terrain pass
-- [x] Seamless world-to-city transition with generated local map detail
+- [x] Seamless world-to-city LOD with no scene swap
+- [x] Canvas terrain renderer with deterministic coast, islands, relief and forest detail
+- [x] Viewport culling for dense settlement geometry
 - [ ] IndexedDB project store and migration layer
 - [ ] Spatial index for large worlds
 - [ ] Worker-backed generation
 - [ ] Azgaar .map / GeoJSON adapters after compatibility review
-- [ ] Playwright regression suite and performance fixtures
+- [x] Playwright seamless-zoom regression suite across two seeds

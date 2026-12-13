@@ -464,6 +464,17 @@ textarea:focus-visible {
   contain: layout paint;
 }
 
+.map-raster-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: auto;
+  z-index: 0;
+}
+
 .map-stage-header {
   position: absolute;
   z-index: 4;
@@ -508,9 +519,12 @@ textarea:focus-visible {
 }
 
 .map-svg {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  z-index: 1;
 }
 
 .settlement-glyph,
@@ -525,6 +539,18 @@ textarea:focus-visible {
 .settlement-glyph.is-hidden-player {
   opacity: 0.09;
   pointer-events: none;
+}
+
+.building-object {
+  cursor: pointer;
+  outline: none;
+}
+
+.building-object:hover rect,
+.building-object:focus rect {
+  stroke: var(--copper);
+  stroke-width: 2.2;
+  filter: brightness(1.08);
 }
 
 .map-controls {

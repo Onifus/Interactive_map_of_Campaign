@@ -100,14 +100,14 @@ function SettlementPanel({ settlement, mode, onUpdate, onAddBuilding, onOpenLoca
       </div>
 
       <button className="primary-action" onClick={() => onOpenLocation(settlement)}>
-        <Icon name="map" size={16} /> Open detail map <Icon name="arrow" size={16} />
+        <Icon name="map" size={16} /> Focus in atlas <Icon name="arrow" size={16} />
       </button>
 
       <div className="inspector-divider" />
       <div className="section-heading"><span>Location data</span><button className="inline-icon" title="Edit location data"><Icon name="settings" size={14} /></button></div>
       <div className="data-list">
         <div><span>Political region</span><strong>{settlement.region}</strong></div>
-        <div><span>Map level</span><strong>04 / settlement</strong></div>
+        <div><span>Map level</span><strong>continuous / settlement</strong></div>
         <div><span>Buildings</span><strong>{settlement.buildings.length} editable</strong></div>
       </div>
 

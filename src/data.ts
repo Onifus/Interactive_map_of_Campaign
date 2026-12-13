@@ -1,16 +1,18 @@
 import type { WorldData } from "./types";
+import { generateTerrain } from "./map-engine/worldGenerator";
 
 const buildings = [
-  { id: "aurelia-keep", name: "Citadel of Aurelia", x: 410, y: 210, width: 52, height: 35, kind: "keep" as const },
-  { id: "aurelia-market", name: "Copper Market", x: 486, y: 338, width: 64, height: 28, kind: "market" as const },
-  { id: "aurelia-inn", name: "The Golden Dragon", x: 590, y: 278, width: 42, height: 26, kind: "inn" as const },
+  { id: "aurelia-keep", name: "Citadel of Aurelia", x: 522, y: 328, width: 20, height: 18, kind: "keep" as const },
+  { id: "aurelia-market", name: "Copper Market", x: 554, y: 350, width: 24, height: 14, kind: "market" as const },
+  { id: "aurelia-inn", name: "The Golden Dragon", x: 505, y: 362, width: 18, height: 13, kind: "inn" as const },
 ];
 
 export const initialWorld: WorldData = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   name: "Aurelia",
   seed: 1853419995,
   updatedAt: Date.now(),
+  terrain: generateTerrain(1853419995),
   settlements: [
     {
       id: "aurelia",

@@ -6,7 +6,7 @@ import { LeftRail } from "./components/LeftRail";
 import { MapCanvas } from "./components/MapCanvas";
 import { StatusBar } from "./components/StatusBar";
 import { TopBar } from "./components/TopBar";
-import { downloadWorld, loadWorld, saveWorld } from "./storage";
+import { downloadWorld, loadWorld, normalizeWorld, saveWorld } from "./storage";
 import type { Building, LayerId, MapLevel, MapStyle, Mode, Point, Settlement, ToolId, WorldData } from "./types";
 import "./styles.css";
 
@@ -142,10 +142,10 @@ export default function App() {
         const building: Building = {
           id: nextId("building"),
           name: count === 0 ? "New house" : "New building " + (count + 1),
-          x: 260 + (count % 4) * 90,
-          y: 380 + Math.floor(count / 4) * 65,
-          width: 52,
-          height: 30,
+          x: settlement.x + ((count % 4) - 1.5) * 20,
+          y: settlement.y + (Math.floor(count / 4) - 0.5) * 18,
+          width: 16,
+          height: 11,
           kind: count % 2 === 0 ? "house" : "temple",
         };
         return { ...settlement, buildings: [...settlement.buildings, building] };
@@ -155,10 +155,6 @@ export default function App() {
   };
 
   const handleMapAction = (point: Point): void => {
-    if (level === "location") {
-      setToast("Detail-map placement is ready for the next editor pass");
-      return;
-    }
     if (tool === "forest") {
       commit((current) => ({
         ...current,
@@ -201,10 +197,10 @@ export default function App() {
 
   const handleOpenLocation = (settlement: Settlement): void => {
     setSelectedId(settlement.id);
-    setLevel("location");
+    setLevel("world");
     setActivePanel("inspector");
     setTool("select");
-    setToast("Opened " + settlement.name + " detail map");
+    setToast("Focused " + settlement.name + " in the continuous atlas");
   };
 
   const handleSearchResult = (settlement: Settlement): void => {
@@ -218,9 +214,10 @@ export default function App() {
   const handleImport = async (file: File): Promise<void> => {
     try {
       const content = await file.text();
-      const parsed = JSON.parse(content) as WorldData;
-      if (!parsed || parsed.schemaVersion !== 1 || !Array.isArray(parsed.settlements)) throw new Error("Invalid world");
-      commit(() => parsed);
+      const parsed = JSON.parse(content) as Partial<WorldData>;
+      const schemaVersion = (parsed as { schemaVersion?: number } | null)?.schemaVersion;
+      if (!parsed || (schemaVersion !== 1 && schemaVersion !== 2) || !Array.isArray(parsed.settlements)) throw new Error("Invalid world");
+      commit(() => normalizeWorld(parsed, initialWorld));
       setSelectedId(parsed.settlements[0]?.id ?? "");
       setToast("World imported");
     } catch {
@@ -244,9 +241,9 @@ export default function App() {
         savedLabel={savedLabel}
         onModeChange={setMode}
         onStyleChange={setMapStyle}
-        onLevelChange={(nextLevel) => {
-          setLevel(nextLevel);
-          if (nextLevel !== "location") setTool("select");
+          onLevelChange={(nextLevel) => {
+          setLevel(nextLevel === "location" ? "world" : nextLevel);
+          setTool("select");
         }}
         onQueryChange={setQuery}
         onSearchResult={handleSearchResult}
@@ -282,6 +279,9 @@ export default function App() {
             onSelectSettlement={(settlement) => {
               setSelectedId(settlement.id);
               setActivePanel("inspector");
+            }}
+            onSelectBuilding={(building) => {
+              setToast("Selected building: " + building.name);
             }}
             onOpenLocation={handleOpenLocation}
             onMapAction={handleMapAction}
