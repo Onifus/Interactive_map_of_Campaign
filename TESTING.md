@@ -1,5 +1,13 @@
 # Testing
 
+## Latest audit slice — 2026-12-13
+
+- `npm exec tsc -b` — passed.
+- `npm run build` — passed; Vite production bundle includes the settlement detail worker.
+- Playwright Chromium acceptance at 1440×900 — passed: 4,185 Azgaar cells, 568 settlements, 30 rivers, physical metrics, hidden bootstrap iframe, 12 continuous zoom screenshots, additional physical zoom to 3.9 m/px, 54 generated buildings, 19 local road elements, 31 cached settlement details, building rename/add, reload persistence and five deterministic seeds.
+- Playwright rapid-wheel measurement — passed: 129 animation frames in 2.2 s, maximum observed gap 33.4 ms, 5 gaps over 32 ms. The committed viewport uses canvas/SVG bounds; the moving camera uses only a relative provisional transform.
+- Playwright video evidence — recorded in the external Codex visualization evidence directory. The regular Playwright Chromium fallback was used because the browser plugin was unavailable in this environment.
+
 ## Automated checks
 
 - TypeScript project check: node node_modules/typescript/bin/tsc -b --pretty false — passed.
@@ -13,7 +21,7 @@
 - Playwright city streets/buildings pass — passed: city base masks the underlying forest, major/ring streets render, and dense roofed buildings remain visible at 480%.
 - Playwright continuous-atlas regression — passed: two generated seeds, cursor-centered wheel zoom, same-world settlement LOD, connected road paths, selectable buildings, reload persistence and zero console/page errors.
 - Playwright Azgaar data-engine acceptance — passed: actual `FMG.pack` snapshot (4,185 cells, 568 settlements, 30 rivers and 460 routes), physical atlas screenshot, 12 continuous zoom screenshots, deep building detail, zoom-out, custom building rename/add, reload persistence and new-world generation. Evidence is stored outside the repository under the Codex visualization evidence directory.
-- Playwright rapid-wheel performance measurement — passed: 124 animation frames in 2.2 s on Chrome at 1440×900, maximum observed frame gap 83 ms; the moving camera itself stays outside the React render loop. The deep view is reduced to 126 focused-city buildings and 30 visible route elements.
+- Playwright rapid-wheel performance measurement — passed in the previous pass: 124 animation frames in 2.2 s on Chrome at 1440×900, maximum observed frame gap 83 ms; the moving camera itself stays outside the React render loop.
 
 ## Manual acceptance checks
 

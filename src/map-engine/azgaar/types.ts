@@ -3,6 +3,20 @@ export interface AzgaarPoint {
   y: number;
 }
 
+export interface AzgaarPhysicalMetrics {
+  worldWidthKm: number;
+  worldHeightKm: number;
+  metersPerWorldUnit: number;
+  generatorVersion: string;
+}
+
+export interface AzgaarBiome {
+  id: string;
+  index: number;
+  name: string;
+  color: string;
+}
+
 export interface AzgaarCell {
   id: string;
   index: number;
@@ -10,6 +24,7 @@ export interface AzgaarCell {
   polygon: AzgaarPoint[];
   height: number;
   biome: number;
+  biomeName: string;
   feature: number;
   river: number;
   burg: number;
@@ -76,5 +91,8 @@ export interface AzgaarSnapshot {
   routes: AzgaarRoute[];
   settlements: AzgaarSettlement[];
   states: AzgaarState[];
+  biomes: AzgaarBiome[];
+  metrics: AzgaarPhysicalMetrics;
   loadedAt: number;
 }
+

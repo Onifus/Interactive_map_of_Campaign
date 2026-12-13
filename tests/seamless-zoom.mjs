@@ -13,9 +13,9 @@ page.on("console", (message) => {
 });
 page.on("pageerror", (error) => pageErrors.push(String(error)));
 
-await page.goto(baseUrl, { waitUntil: "networkidle" });
+await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
 await page.evaluate(() => localStorage.removeItem("fantasy-world-studio:world"));
-await page.reload({ waitUntil: "networkidle" });
+await page.reload({ waitUntil: "domcontentloaded" });
 await page.getByRole("button", { name: "Studio shell" }).click();
 await page.waitForSelector(".map-raster-canvas");
 const seeds = [];
@@ -50,7 +50,7 @@ for (let seedIndex = 0; seedIndex < 2; seedIndex += 1) {
   if (!buildingBox) throw new Error("No selectable building reached the close LOD");
   await building.click({ position: { x: Math.max(1, buildingBox.width / 2), y: Math.max(1, buildingBox.height / 2) } });
   if (await page.getByText(/Selected building:/).count() < 1) throw new Error("Building selection did not update the UI");
-  await page.reload({ waitUntil: "networkidle" });
+  await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Studio shell" }).click();
   await page.waitForSelector(".map-raster-canvas");
 }

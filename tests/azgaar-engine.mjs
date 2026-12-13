@@ -8,7 +8,9 @@ fs.mkdirSync(evidenceDir, { recursive: true });
 const installedChrome = "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const launchOptions = fs.existsSync(installedChrome) ? { headless: true, executablePath: installedChrome } : { headless: true };
 const browser = await chromium.launch(launchOptions);
-const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+const contextOptions = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
+if (process.env.FWS_RECORD_VIDEO === "1") contextOptions.recordVideo = { dir: evidenceDir, size: { width: 1440, height: 900 } };
+const context = await browser.newContext(contextOptions);
 const page = await context.newPage();
 const consoleMessages = [];
 const pageErrors = [];
@@ -42,10 +44,13 @@ const initial = await engine.evaluate(element => ({
   cells: Number(element.getAttribute("data-cell-count")),
   settlements: Number(element.getAttribute("data-settlement-count")),
   rivers: Number(element.getAttribute("data-river-count")),
+  worldWidthKm: Number(element.getAttribute("data-world-width-km")),
+  metersPerWorldUnit: Number(element.getAttribute("data-meters-per-world-unit")),
+  renderMode: element.getAttribute("data-render-mode"),
   visibleIframe: Boolean(element.querySelector("iframe") && getComputedStyle(element.querySelector("iframe")).opacity !== "0"),
   labels: element.querySelectorAll(".atlas-settlement-label").length,
 }));
-if (initial.status !== "ready" || initial.cells < 1000 || initial.settlements < 50 || initial.rivers < 1) throw new Error(`Physical Azgaar snapshot is incomplete: ${JSON.stringify(initial)}`);
+if (initial.status !== "ready" || initial.cells < 1000 || initial.settlements < 50 || initial.rivers < 1 || initial.worldWidthKm <= 0 || initial.metersPerWorldUnit <= 0 || initial.renderMode !== "viewport-canvas-plus-svg") throw new Error(`Physical Azgaar snapshot is incomplete: ${JSON.stringify(initial)}`);
 if (initial.visibleIframe) throw new Error("The Azgaar page is still visible instead of being used as a data engine");
 await saveScreenshot("01-physical-atlas.png");
 
@@ -57,6 +62,25 @@ await page.waitForFunction(() => Number(document.querySelector("[data-zoom-level
 const zoomLevels = [];
 const stageBox = await stage.boundingBox();
 if (!stageBox) throw new Error("Atlas stage has no bounds");
+const performancePromise = page.evaluate(() => new Promise(resolve => {
+  const started = performance.now();
+  let last = started;
+  let frames = 0;
+  let maxGap = 0;
+  let janky = 0;
+  const tick = now => {
+    const gap = now - last;
+    if (frames > 0) {
+      maxGap = Math.max(maxGap, gap);
+      if (gap > 32) janky += 1;
+    }
+    last = now;
+    frames += 1;
+    if (now - started < 2200) requestAnimationFrame(tick);
+    else resolve({ frames, maxGap, janky, duration: now - started });
+  };
+  requestAnimationFrame(tick);
+}));
 for (let index = 0; index < 12; index += 1) {
   await page.mouse.move(stageBox.x + stageBox.width / 2, stageBox.y + stageBox.height / 2);
   await page.mouse.wheel(0, -420);
@@ -64,14 +88,27 @@ for (let index = 0; index < 12; index += 1) {
   zoomLevels.push(Number(await page.locator("[data-zoom-level]").getAttribute("data-zoom-level")));
   await saveScreenshot(`zoom-${String(index + 1).padStart(2, "0")}.png`);
 }
+const performanceMeasurement = await performancePromise;
+for (let index = 0; index < 32; index += 1) {
+  const currentZoom = Number(await page.locator("[data-zoom-level]").getAttribute("data-zoom-level"));
+  if (currentZoom >= 800) break;
+  await page.mouse.move(stageBox.x + stageBox.width / 2, stageBox.y + stageBox.height / 2);
+  await page.mouse.wheel(0, -360);
+  await page.waitForTimeout(90);
+}
+await page.waitForFunction(() => document.querySelectorAll('[data-map-object="building"]').length > 0, { timeout: 15000 });
+await saveScreenshot("13-physical-detail.png");
 const deepZoom = await engine.evaluate(element => ({
   zoom: Number(element.querySelector("[data-zoom-level]")?.getAttribute("data-zoom-level")),
+  metersPerPixel: Number(element.getAttribute("data-meters-per-pixel")),
+  tileLevel: Number(element.getAttribute("data-tile-level")),
+  detailCacheSize: Number(element.getAttribute("data-detail-cache-size")),
   buildings: element.querySelectorAll('[data-map-object="building"]').length,
   roads: element.querySelectorAll(".settlement-primary-road,.settlement-secondary-road,.atlas-road").length,
   trees: element.querySelectorAll(".tree-cluster").length,
   blankStage: !element.querySelector("canvas, svg"),
 }));
-if (deepZoom.zoom < 10 || deepZoom.buildings < 1 || deepZoom.blankStage) throw new Error(`Deep zoom did not expose a continuous settlement detail: ${JSON.stringify(deepZoom)}`);
+if (deepZoom.zoom < 800 || deepZoom.metersPerPixel > 5 || deepZoom.tileLevel < 3 || deepZoom.detailCacheSize < 1 || deepZoom.buildings < 1 || deepZoom.blankStage) throw new Error(`Deep zoom did not expose a continuous physical settlement detail: ${JSON.stringify(deepZoom)}`);
 
 const buildingPoint = await page.evaluate(() => {
   const stage = document.querySelector(".atlas-map-stage");
@@ -145,5 +182,7 @@ const relevantFailed = failedRequests.filter(request => !knownExternal(request.u
 const relevantBad = badResponses.filter(response => response.status !== 404 || !response.url.endsWith("/favicon.ico"));
 if (pageErrors.length || relevantConsole.length || relevantFailed.length || relevantBad.length) throw new Error(JSON.stringify({ pageErrors, relevantConsole, relevantFailed, relevantBad }));
 
-console.log(JSON.stringify({ screenshots: 16, timings: { domLoadedMs: Math.round(domLoadedMs), readyMs: Math.round(readyMs) }, initial, zoomLevels, deepZoom, zoomOut, newSeed, worldRuns, persistedCustomBuildings: reloadedStored.customBuildings.length, consoleMessages, failedRequests, badResponses }, null, 2));
+console.log(JSON.stringify({ screenshots: 17, timings: { domLoadedMs: Math.round(domLoadedMs), readyMs: Math.round(readyMs) }, initial, zoomLevels, performance: performanceMeasurement, deepZoom, zoomOut, newSeed, worldRuns, persistedCustomBuildings: reloadedStored.customBuildings.length, consoleMessages, failedRequests, badResponses }, null, 2));
+await context.close();
 await browser.close();
+

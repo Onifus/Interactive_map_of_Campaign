@@ -26,6 +26,7 @@
 - [x] Editable global-coordinate buildings
 - [ ] Region submaps with independent geometry
 - [x] Context-aware deterministic settlement footprint, roads and parcels
+- [x] Worker-backed lazy settlement detail generation with bounded cache
 - [ ] Regeneration locks and object-level provenance
 - [ ] Floors, interiors and dungeon maps
 
@@ -45,9 +46,11 @@
 - [x] Viewport culling for dense settlement geometry
 - [x] Imperative camera transform and settled-gesture LOD commit for responsive wheel zoom
 - [x] Route culling and focused-city deep-zoom geometry budget
+- [x] Physical world metrics and metre-per-pixel zoom readout
+- [x] Viewport terrain rendering with stable spatial tile descriptors and neighbor preload bounds
+- [x] Worker-backed settlement generation with cancellation-safe reloads
 - [ ] IndexedDB project store and migration layer
-- [ ] Spatial index for large worlds
-- [ ] Worker-backed generation
+- [ ] Persistent spatial tile content, raster cache, prefetch cancellation and cross-tile seam validation
 - [x] Azgaar v1.162.0 runtime embedded as a local geographic data engine
 - [x] FMG.pack bridge for cells, height, features, rivers, routes, settlements and states
 - [x] Studio physical atlas renderer with semantic zoom and hidden Azgaar bootstrap
@@ -57,9 +60,11 @@
 ## Stage F — shared geographic data contract
 
 - [x] Read and normalize Azgaar runtime geographic data into stable Fantasy World Studio records
+- [x] Normalize Azgaar biome catalog and physical map metrics
 - [ ] Read and normalize imported Azgaar `.map` files into the same records
 - [ ] Preserve manual objects and provenance when regenerating imported geographic data
 - [ ] Export Studio edits back to an Azgaar-compatible map without dropping GM-only data
-- [ ] Add spatial tiles/LOD coordination for the shared data model
+- [x] Add spatial tile/LOD coordination descriptors for the shared data model
+- [ ] Add persistent generated tile content and seam-safe terrain interpolation
 - [ ] Add village, city, fortress, forest, mountain and coastline fixture assertions
 

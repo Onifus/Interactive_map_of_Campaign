@@ -530,7 +530,7 @@ textarea:focus-visible {
 }
 
 .atlas-terrain-canvas { pointer-events: none; }
-.atlas-vector-layer { overflow: visible; }
+.atlas-vector-layer { overflow: hidden; }
 
 /* Wheel/pan uses an imperative camera transform. Keep expensive vector effects
    off the moving layer; the full atlas styling returns when the gesture settles. */

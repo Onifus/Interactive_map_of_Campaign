@@ -1,5 +1,21 @@
 # Progress
 
+## 2026-12-13 — Physical scale, viewport rendering and lazy detail slice
+
+Implemented the first audit-driven map-core refactor without replacing the Azgaar/React/TypeScript foundation:
+
+- `FMG.pack.biomes` is normalized into stable biome records instead of classifying terrain from numeric modulo rules.
+- The bridge now exposes real physical metrics (`worldWidthKm`, `worldHeightKm`, `metersPerWorldUnit`, generator version); the zoom readout is expressed in metres/kilometres per pixel and levels 0–20 are backed by viewport math.
+- The visible map uses a canvas terrain viewport plus an SVG semantic layer. The SVG `viewBox` and canvas are rendered from the current world bounds; the provisional wheel transform is relative to the last committed viewport, so it cannot double-apply camera motion.
+- `TileManager` now returns stable seed/version/coordinate tile descriptors with neighboring preload bounds and viewport culling. This is the coordination slice; persistent terrain tile content and worker tile rasterization are still follow-up work.
+- Settlement details are generated lazily in an LRU cache and a module worker. Generation receives nearby Azgaar cells, routes, rivers and physical metrics, and reload cancellation no longer permanently kills the worker.
+- Settlement geometry now uses organic block placement, non-overlapping parcels, context-aware arrival roads, central civic space and metre-sized footprints for houses, keeps, markets and warehouses. At street scale, coarse geographic cells and district polygons are hidden so they do not cover the actual building detail.
+- The acceptance flow now records a Playwright video, drives the map to about 3.9 m/px, verifies tile/detail telemetry, edits and reloads a building, checks five deterministic seeds and measures rapid-wheel animation frames.
+
+Latest local Chrome measurement: 129 animation frames in 2.2 s, maximum frame gap 33.4 ms, 5 frames over 32 ms; the physical deep view contained 54 generated buildings, 19 local road elements and 31 cached settlement details. Evidence is stored outside the repository in the Codex visualization evidence directory.
+
+This is a functioning vertical slice, not yet the final professional atlas renderer: true persistent terrain tiles, cross-tile seam tests, interpolated multi-resolution height shading and authored illustration assets remain open.
+
 ## 2026-12-13 — Wheel zoom performance pass
 
 Measured the lag reported during wheel zoom in Chrome and moved camera motion out of the React render loop:

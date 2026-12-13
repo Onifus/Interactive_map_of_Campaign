@@ -1,5 +1,6 @@
 import type {
   AzgaarCell,
+  AzgaarBiome,
   AzgaarFeature,
   AzgaarPoint,
   AzgaarRiver,
@@ -7,6 +8,7 @@ import type {
   AzgaarSettlement,
   AzgaarSnapshot,
   AzgaarState,
+  AzgaarPhysicalMetrics,
 } from "./types";
 
 type UnknownRecord = Record<string, unknown>;
@@ -15,6 +17,7 @@ interface AzgaarPackLike extends UnknownRecord {
   cells?: UnknownRecord;
   vertices?: UnknownRecord;
   features?: unknown[];
+  biomes?: unknown[];
   rivers?: unknown[];
   routes?: unknown[];
   burgs?: unknown[];
@@ -81,7 +84,7 @@ export function extractAzgaarSnapshot(source: HTMLIFrameElement | Window): Azgaa
   const centers = arrayValue(cells.p).map(pointValue);
   const cellVertices = arrayValue(cells.v);
   const heights = arrayValue(cells.h);
-  const biomes = arrayValue(cells.biome);
+  const biomeIds = arrayValue(cells.biome);
   const featuresRaw = arrayValue(pack.features);
   const features: AzgaarFeature[] = featuresRaw.map((item, index) => {
     const feature = recordValue(item);
@@ -94,6 +97,16 @@ export function extractAzgaarSnapshot(source: HTMLIFrameElement | Window): Azgaa
       cells: numberArray(feature.cells),
     };
   });
+  const biomes: AzgaarBiome[] = arrayValue(pack.biomes).map((item, index) => {
+    const biome = recordValue(item);
+    return {
+      id: `biome-${numberValue(biome.i, index)}`,
+      index: numberValue(biome.i, index),
+      name: stringValue(biome.name, `Biome ${index}`),
+      color: colorValue(biome.color, "#9b8b68"),
+    };
+  });
+  const biomeByIndex = new Map(biomes.map((biome) => [biome.index, biome]));
   const cellFeatureIds = arrayValue(cells.f);
   const cellRivers = arrayValue(cells.r);
   const cellBurgs = arrayValue(cells.burg);
@@ -114,7 +127,8 @@ export function extractAzgaarSnapshot(source: HTMLIFrameElement | Window): Azgaa
       center,
       polygon,
       height,
-      biome: numberValue(biomes[index], 0),
+      biome: numberValue(biomeIds[index], 0),
+      biomeName: biomeByIndex.get(numberValue(biomeIds[index], 0))?.name ?? "Unknown biome",
       feature: featureId,
       river: numberValue(cellRivers[index], 0),
       burg: numberValue(cellBurgs[index], 0),
@@ -170,7 +184,15 @@ export function extractAzgaarSnapshot(source: HTMLIFrameElement | Window): Azgaa
   });
   const size = mapSize(fmg, vertexPoints.filter((point): point is AzgaarPoint => Boolean(point)));
   const seed = numberValue(recordValue(recordValue(fmg.options).generation).seed, numberValue(recordValue(fmg.options).seed, 0));
-  return { version: "1.162.0", seed, width: size.width, height: size.height, cells: cellPolygons, features, rivers, routes, settlements, states, loadedAt: Date.now() };
+  const mapOptions = recordValue(recordValue(fmg.options).map);
+  const worldWidthKm = Math.max(100, numberValue(mapOptions.physicalWidthKm, 5000));
+  const metrics: AzgaarPhysicalMetrics = {
+    worldWidthKm,
+    worldHeightKm: worldWidthKm * size.height / Math.max(1, size.width),
+    metersPerWorldUnit: worldWidthKm * 1000 / Math.max(1, size.width),
+    generatorVersion: "azgaar-1.162.0",
+  };
+  return { version: "1.162.0", seed, width: size.width, height: size.height, cells: cellPolygons, features, rivers, routes, settlements, states, biomes, metrics, loadedAt: Date.now() };
 }
 
 export function snapshotDigest(snapshot: AzgaarSnapshot): string {
@@ -179,3 +201,4 @@ export function snapshotDigest(snapshot: AzgaarSnapshot): string {
   const rivers = snapshot.rivers.map((river) => `${river.id}:${river.points.length}`).join("|");
   return `${snapshot.seed}:${snapshot.width}x${snapshot.height}:${cells}:${settlements}:${rivers}`;
 }
+

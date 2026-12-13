@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.2 — 2026-12-13
+
+- Added physical Azgaar map metrics and actual biome catalog normalization to the bridge.
+- Reworked the visible atlas around viewport-canvas terrain and an SVG semantic layer with a relative provisional camera transform, preventing zoom drift at deep levels.
+- Added stable spatial tile descriptors, neighboring preload bounds, viewport culling and telemetry for the first tile/LOD coordination slice.
+- Added lazy worker-backed settlement detail generation with a bounded LRU cache and reload-safe cancellation.
+- Rebuilt settlement detail around context-aware organic blocks, routes/rivers, physical building footprints and metre-scaled roads, walls and roofs.
+- Added a clean high-detail ground pass so coarse Azgaar cell polygons do not cover city/street detail.
+- Expanded Playwright acceptance to 17 screenshots, a recorded video, physical zoom to about 3.9 m/px, deep building selection, persistence, five seeds and rapid-wheel frame measurements.
+
 ## 0.4.1 — 2026-12-13
 
 - Fixed wheel-zoom lag by keeping camera motion outside the React render path and committing LOD after the gesture settles.
