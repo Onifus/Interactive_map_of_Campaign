@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createNewWorld, initialWorld } from "./data";
 import { Inspector } from "./components/Inspector";
-import { AzgaarMapEngine } from "./components/AzgaarMapEngine";
+import { AzgaarAtlasEngine } from "./components/AzgaarAtlasEngine";
 import { Icon } from "./components/Icon";
 import { LeftRail } from "./components/LeftRail";
 import { MapCanvas } from "./components/MapCanvas";
 import { StatusBar } from "./components/StatusBar";
 import { TopBar } from "./components/TopBar";
 import { downloadWorld, loadWorld, normalizeWorld, saveWorld } from "./storage";
-import type { Building, LayerId, MapEngine, MapLevel, MapStyle, Mode, Point, Settlement, ToolId, WorldData } from "./types";
+import type { Building, CustomBuilding, LayerId, MapEngine, MapLevel, MapStyle, Mode, Point, Settlement, ToolId, WorldData } from "./types";
 import "./styles.css";
 
 type SidebarPanel = "inspector" | "layers";
@@ -156,6 +156,22 @@ export default function App() {
     setToast("Editable building added");
   };
 
+  const handleRenameCustomBuilding = (settlementId: string, building: Building): void => {
+    commit((current) => ({
+      ...current,
+      customBuildings: [
+        ...current.customBuildings.filter((candidate) => candidate.id !== building.id),
+        { ...building, settlementId } satisfies CustomBuilding,
+      ],
+    }));
+    setToast("Building name saved");
+  };
+
+  const handleAddCustomBuilding = (settlementId: string, building: Building): void => {
+    commit((current) => ({ ...current, customBuildings: [...current.customBuildings, { ...building, settlementId }] }));
+    setToast("Building added to the atlas");
+  };
+
   const handleMapAction = (point: Point): void => {
     if (tool === "forest") {
       commit((current) => ({
@@ -272,7 +288,25 @@ export default function App() {
           canUndo={undoStack.length > 0}
           canRedo={redoStack.length > 0}
         />}
-        {mapEngine === "azgaar" ? <main className="engine-column"><AzgaarMapEngine seed={world.seed} /></main> : <main className="map-column">
+        {mapEngine === "azgaar" ? <main className="engine-column"><AzgaarAtlasEngine
+          world={world}
+          selectedId={selectedId}
+          mode={mode}
+          styleMode={mapStyle}
+          tool={tool}
+          onToolChange={setTool}
+          onSelectSettlement={(settlement) => {
+            setSelectedId(settlement.id);
+            setActivePanel("inspector");
+          }}
+          onSelectBuilding={(building) => setToast("Selected building: " + building.name)}
+          onOpenLocation={handleOpenLocation}
+          onMapAction={handleMapAction}
+          onZoomChange={handleZoomChange}
+          customBuildings={world.customBuildings}
+          onRenameCustomBuilding={handleRenameCustomBuilding}
+          onAddCustomBuilding={handleAddCustomBuilding}
+        /></main> : <main className="map-column">
           <MapCanvas
             world={world}
             level={level}
@@ -309,4 +343,3 @@ export default function App() {
     </div>
   );
 }
-

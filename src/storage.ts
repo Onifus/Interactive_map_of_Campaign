@@ -32,6 +32,7 @@ export function normalizeWorld(input: Partial<WorldData>, fallback: WorldData): 
           : [],
       };
     }),
+    customBuildings: Array.isArray(input.customBuildings) ? input.customBuildings : fallback.customBuildings,
     routes: Array.isArray(input.routes) ? input.routes : fallback.routes,
     forests: Array.isArray(input.forests) ? input.forests : fallback.forests,
     markers: Array.isArray(input.markers) ? input.markers : fallback.markers,

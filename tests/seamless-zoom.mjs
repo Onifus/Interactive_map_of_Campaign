@@ -1,8 +1,10 @@
+import fs from "node:fs";
 import { chromium } from "playwright";
 
 const baseUrl = process.env.FWS_URL ?? "http://127.0.0.1:4174/";
 const evidenceDir = process.env.FWS_EVIDENCE_DIR;
-const browser = await chromium.launch({ headless: true });
+const installedChrome = "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const browser = await chromium.launch(fs.existsSync(installedChrome) ? { headless: true, executablePath: installedChrome } : { headless: true });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
 const consoleErrors = [];
 const pageErrors = [];
@@ -58,4 +60,3 @@ const actionableConsoleErrors = consoleErrors.filter(message => !message.include
 if (actionableConsoleErrors.length || pageErrors.length) throw new Error(JSON.stringify({ consoleErrors: actionableConsoleErrors, pageErrors }));
 console.log(JSON.stringify({ seeds, details: "continuous world -> settlement LOD -> buildings", consoleErrors, pageErrors }));
 await browser.close();
-

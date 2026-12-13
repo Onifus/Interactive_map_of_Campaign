@@ -46,16 +46,17 @@
 - [ ] IndexedDB project store and migration layer
 - [ ] Spatial index for large worlds
 - [ ] Worker-backed generation
-- [x] Azgaar v1.162.0 runtime embedded as the default real generator/renderer core
-- [ ] Azgaar .map / GeoJSON adapters after compatibility review
-- [x] Playwright seamless-zoom regression suite across two seeds
-- [x] Playwright Azgaar vertical slice with 11 screenshots, edit/save/reload and seed regeneration
+- [x] Azgaar v1.162.0 runtime embedded as a local geographic data engine
+- [x] FMG.pack bridge for cells, height, features, rivers, routes, settlements and states
+- [x] Studio physical atlas renderer with semantic zoom and hidden Azgaar bootstrap
+- [x] Playwright continuous zoom suite with 12 zoom screenshots and edit/reload coverage
+- [ ] Azgaar .map / GeoJSON round-trip adapters after compatibility review
 
 ## Stage F — shared geographic data contract
 
-- [ ] Read and normalize Azgaar `.map` data into stable Fantasy World Studio records
+- [x] Read and normalize Azgaar runtime geographic data into stable Fantasy World Studio records
+- [ ] Read and normalize imported Azgaar `.map` files into the same records
 - [ ] Preserve manual objects and provenance when regenerating imported geographic data
 - [ ] Export Studio edits back to an Azgaar-compatible map without dropping GM-only data
 - [ ] Add spatial tiles/LOD coordination for the shared data model
 - [ ] Add village, city, fortress, forest, mountain and coastline fixture assertions
-

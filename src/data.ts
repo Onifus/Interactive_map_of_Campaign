@@ -81,6 +81,7 @@ export const initialWorld: WorldData = {
       buildings: [],
     },
   ],
+  customBuildings: [],
   routes: [
     { id: "crown-road", name: "Crown Road", kind: "trade", points: [{ x: 532, y: 342 }, { x: 650, y: 300 }, { x: 768, y: 230 }, { x: 1015, y: 166 }] },
     { id: "north-road", name: "Northwatch Road", kind: "road", points: [{ x: 220, y: 186 }, { x: 380, y: 240 }, { x: 532, y: 342 }] },

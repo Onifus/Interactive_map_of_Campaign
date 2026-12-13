@@ -1,8 +1,8 @@
 # Architecture
 
-The current application has two explicit map engines. The default is the real Azgaar runtime; the previous compact renderer remains an explicit fallback:
+The current application has two explicit map engines. The default is a Studio-owned physical atlas renderer fed by the real Azgaar geographic model; the previous compact renderer remains an explicit fallback:
 
-Studio seed -> embedded Azgaar generator -> Azgaar geographic model -> Azgaar SVG renderer/editor
+Studio seed -> hidden full-size Azgaar bootstrap -> FMG.pack bridge -> Studio physical canvas/SVG renderer -> Studio editor
 
 Fallback path:
 
@@ -21,12 +21,16 @@ Studio world data -> deterministic terrain/generation -> canvas terrain + SVG da
 - src/components/LeftRail.tsx — tool selection and editor commands.
 - src/components/TopBar.tsx — navigation, search, project actions and modes.
 - src/App.tsx — composition, history, persistence and mutation orchestration.
-- src/components/AzgaarMapEngine.tsx — same-origin embedded Azgaar runtime, seed handoff and readiness chrome.
+- src/map-engine/azgaar/types.ts — stable adapter records for Azgaar geographic data.
+- src/map-engine/azgaar/bridge.ts — same-origin `FMG.pack` extraction and stable ids.
+- src/map-engine/detailGenerator.ts — deterministic local settlement roads, blocks, fields, gardens and buildings.
+- src/components/AzgaarAtlasEngine.tsx — initialization state machine, camera, canvas terrain, semantic zoom and editor interactions.
+- src/components/AzgaarMapEngine.tsx — legacy visible iframe prototype retained only as a reversible fallback artifact.
 - public/Fantasy-Map-Generator/ — built Azgaar v1.162.0 runtime kept separate from Studio React modules.
 
 ## Coordinate system
 
-All map content is authored in a 1200 x 800 world coordinate space. The map canvas applies one absolute camera transform for zoom and pan. Terrain, roads, rivers, settlements and buildings share the same coordinates; LOD changes only the density of rendered geometry. This prevents a location scene from being swapped in and keeps object placement independent from viewport size.
+Azgaar data stays in its native geographic coordinate space (`snapshot.width` × `snapshot.height`). The atlas camera applies one transform to the entire surface, so coast, terrain, rivers, roads, settlements and generated buildings preserve their world positions during wheel zoom. Legacy Studio manual tools continue to store 1200 × 800 coordinates and are projected into the Azgaar surface for custom overlays. LOD changes density, not coordinate systems or scenes.
 
 ## Extension boundary
 
@@ -39,5 +43,4 @@ The next generation of the codebase should move mutators into feature modules an
 - features/encyclopedia for linked records
 - services/persistence for IndexedDB and import adapters
 
-The current implementation follows the separation in the Studio fallback and preserves Azgaar's own state/generator/editor/renderer boundary in the embedded runtime. The remaining architectural work is the `.map` / GeoJSON adapter, provenance-safe regeneration, worker-backed generation and spatial indexing. Until that bridge exists, the two engines intentionally do not pretend to share all object edits.
-
+The current implementation follows the separation in the Studio renderer and preserves Azgaar's own state/generator/editor boundary inside the bootstrap runtime. The remaining architectural work is imported `.map` / GeoJSON round-trip, provenance-safe regeneration, worker-backed generation, tile caching and a larger-world spatial index.

@@ -1,5 +1,20 @@
 # Progress
 
+## 2026-12-13 — Azgaar data bridge and continuous physical atlas
+
+Replaced the visible Azgaar page with a Studio-owned renderer backed by the real `FMG.pack` model:
+
+- same-origin bridge reads Azgaar cells, vertices, heights, features, rivers, routes, burgs and states
+- physical atlas is the default surface: water, terrain tones, relief ridges, forests, rivers and roads are rendered in Studio canvas/SVG layers
+- the Azgaar runtime is a hidden full-size bootstrap engine, never the visible map or a city-page handoff
+- initialization now exposes app, resources, geography, renderer, editor, ready and retryable error states
+- wheel zoom stays on one camera from atlas scale through organic settlement roads, blocks, roofed buildings and individual building selection
+- settlement geometry is deterministic from the Azgaar burg id and world seed; manual building overrides persist in the Studio world file
+- Playwright acceptance now covers 16 screenshots, 12 zoom levels, zoom-out, building edit/add, reload persistence, new-world regeneration and console/network diagnostics
+- a recovery point is stored at `backups/map-core-before-data-renderer-2026-12-13`
+
+Measured cold start to `ready` in Playwright: about 1.9–3.9 seconds on the local Vite server. The remaining known diagnostic noise is limited to Azgaar's offline font request and benign generator warnings for some seeds; no page errors or application exceptions remain.
+
 ## 2026-12-13 — Azgaar map core vertical slice
 
 Stopped extending the compact procedural renderer as if it were the final geographic engine. The app now boots with a locally embedded build of Azgaar's Fantasy Map Generator v1.162.0 as the default map core:
@@ -12,7 +27,7 @@ Stopped extending the compact procedural renderer as if it were the final geogra
 - a backup of the previous core at `backups/map-core-before-azgaar-2026-12-13`
 - Playwright vertical-slice evidence: 11 screenshots covering world, zoom levels, neighbor pan, edit, save/reload and a different seed
 
-This is the first engine integration slice, not the finished shared data bridge. The Azgaar runtime currently owns its map state and editors; importing/exporting `.map` data into the Studio schema remains a separate compatibility stage.
+The visible surface is now the Studio renderer. The embedded runtime remains the geographic data engine; full `.map` round-trip export/import is still a separate compatibility stage.
 
 ## 2026-12-13 — map core revision
 
@@ -55,4 +70,3 @@ Implemented a runnable map editor in src:
 ## Next handoff
 
 The next high-value step is a deliberate `.map` / GeoJSON bridge and shared save contract, followed by tile/LOD coordination between the Studio shell and Azgaar data. Do not remove the backup or call the old renderer equivalent to Azgaar's geographic core.
-

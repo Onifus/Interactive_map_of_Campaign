@@ -1,126 +1,149 @@
 import fs from "node:fs";
 import { chromium } from "playwright";
 
-const baseUrl = process.env.FWS_URL ?? "http://127.0.0.1:4176/";
-const evidenceDir = process.env.FWS_EVIDENCE_DIR ?? "test-results/azgaar-engine";
+const baseUrl = process.env.FWS_URL ?? "http://127.0.0.1:4177/";
+const evidenceDir = process.env.FWS_EVIDENCE_DIR ?? "C:/Users/vitek/.codex/visualizations/2026/12/09/01a25cb0-13f9-79f2-ab4e-9df9b129e7aa/fws-azgaar-acceptance";
 fs.mkdirSync(evidenceDir, { recursive: true });
 
-const browser = await chromium.launch({ headless: true });
-const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
+const installedChrome = "C:/Program Files/Google/Chrome/Application/chrome.exe";
+const launchOptions = fs.existsSync(installedChrome) ? { headless: true, executablePath: installedChrome } : { headless: true };
+const browser = await chromium.launch(launchOptions);
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+const page = await context.newPage();
 const consoleMessages = [];
 const pageErrors = [];
+const failedRequests = [];
+const badResponses = [];
 page.on("console", message => {
-  if (message.type() === "error" || message.type() === "warning") consoleMessages.push(`${message.type()}: ${message.text()}`);
+  if (message.type() === "error" || message.type() === "warning") consoleMessages.push({ type: message.type(), text: message.text() });
 });
 page.on("pageerror", error => pageErrors.push(String(error)));
+page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText ?? "unknown" }));
+page.on("response", response => { if (response.status() >= 400) badResponses.push({ status: response.status(), url: response.url() }); });
 
+const startedAt = performance.now();
 await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
-await page.locator(".azgaar-frame").waitFor({ state: "attached", timeout: 30000 });
-await page.waitForFunction(() => Array.from(window.frames).some(candidate => candidate.location.href.includes("/Fantasy-Map-Generator/index.html")), null, { timeout: 30000 });
-const frame = page.frames().find(candidate => candidate.url().includes("/Fantasy-Map-Generator/index.html"));
-if (!frame) throw new Error("Integrated Azgaar frame did not mount");
-await frame.locator("#map").waitFor({ state: "visible", timeout: 30000 });
-await frame.waitForFunction(() => {
-  const loading = document.querySelector("#loading");
-  return !loading || Number.parseFloat(getComputedStyle(loading).opacity || "0") <= 0.05;
-}, null, { timeout: 30000 });
-await page.waitForTimeout(1400);
-
-async function dismissDialogs(targetFrame) {
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    const close = targetFrame.locator('#dialogs button[aria-label="Close"]:visible').last();
-    if (!(await close.isVisible().catch(() => false))) break;
-    await close.click({ force: true });
-    await page.waitForTimeout(120);
-  }
-}
-
-await dismissDialogs(frame);
-
-const layerAssertions = {
-  heightmap: "#heightmap",
-  coastline: "#coastline",
-  rivers: "#rivers",
-  biomes: "#biomes",
-  states: "#states",
-  routes: "#routes",
-  settlements: "#burgIcons",
-  relief: "#relief",
-};
-for (const [name, selector] of Object.entries(layerAssertions)) {
-  if (await frame.locator(selector).count() < 1) throw new Error(`Azgaar layer is missing: ${name}`);
-}
-if (await frame.locator("[id^=burg]").count() < 1) throw new Error("No generated settlement/city geometry found");
-
-await page.screenshot({ path: `${evidenceDir}/01-world-coast-states.png`, fullPage: false });
-const map = frame.locator("#map");
-const mapBox = await map.boundingBox();
-if (!mapBox) throw new Error("Azgaar SVG map has no viewport bounds");
-const focus = { x: mapBox.x + mapBox.width * 0.53, y: mapBox.y + mapBox.height * 0.48 };
-await page.mouse.move(focus.x, focus.y);
-
-for (let level = 1; level <= 6; level += 1) {
-  await page.mouse.wheel(0, -180);
-  await page.waitForTimeout(120);
-  await page.screenshot({ path: `${evidenceDir}/0${level + 1}-zoom-${level}.png`, fullPage: false });
-}
-
-await page.mouse.wheel(0, 900);
-await page.waitForTimeout(240);
-await page.screenshot({ path: `${evidenceDir}/08-zoom-out-neighbor-area.png`, fullPage: false });
-
-await page.mouse.move(focus.x, focus.y);
-await page.mouse.down();
-await page.mouse.move(focus.x + 180, focus.y + 40, { steps: 8 });
-await page.mouse.up();
-await page.waitForTimeout(180);
-await page.screenshot({ path: `${evidenceDir}/09-pan-neighbor-area.png`, fullPage: false });
-
-await frame.locator("#optionsTrigger").click();
-await frame.locator("#toolsTab").click();
-const markerCountBefore = await frame.locator("#markers > *").count();
-await frame.locator("#addMarker").click();
-const editBox = await map.boundingBox();
-if (!editBox) throw new Error("Map disappeared before edit test");
-await map.click({ position: { x: editBox.width * 0.52, y: editBox.height * 0.52 } });
-await page.waitForTimeout(300);
-const markerCountAfter = await frame.locator("#markers > *").count();
-if (markerCountAfter <= markerCountBefore) throw new Error("Map edit did not add a marker");
-
-await dismissDialogs(frame);
-await frame.locator("#saveButton").click();
-await frame.locator("#saveToStorageButton").click({ force: true });
+await page.evaluate(() => localStorage.clear());
 await page.reload({ waitUntil: "domcontentloaded" });
-await page.locator(".azgaar-frame").waitFor({ state: "attached", timeout: 30000 });
-await page.waitForFunction(() => Array.from(window.frames).some(candidate => candidate.location.href.includes("/Fantasy-Map-Generator/index.html")), null, { timeout: 30000 });
-const reloadedFrame = page.frames().find(candidate => candidate.url().includes("/Fantasy-Map-Generator/index.html"));
-if (!reloadedFrame) throw new Error("Azgaar frame missing after reload");
-await reloadedFrame.locator("#map").waitFor({ state: "visible", timeout: 30000 });
-await reloadedFrame.waitForFunction(() => {
-  const loading = document.querySelector("#loading");
-  return !loading || Number.parseFloat(getComputedStyle(loading).opacity || "0") <= 0.05;
-}, null, { timeout: 30000 });
-await page.waitForTimeout(1200);
-await dismissDialogs(reloadedFrame);
-await page.screenshot({ path: `${evidenceDir}/10-save-reload.png`, fullPage: false });
+const domLoadedMs = performance.now() - startedAt;
+await page.locator('[data-init-status="ready"]').waitFor({ timeout: 45000 });
+const readyMs = performance.now() - startedAt;
+const engine = page.locator(".azgaar-atlas-engine");
+const stage = page.locator(".atlas-map-stage");
 
-const initialSeed = await reloadedFrame.locator("#seedInput").inputValue();
-await reloadedFrame.locator("#optionsTrigger").click();
-await reloadedFrame.locator("#newMapButton").click();
-await page.waitForTimeout(2200);
-const regeneratedSeed = await reloadedFrame.locator("#seedInput").inputValue();
-if (!initialSeed || initialSeed === regeneratedSeed) throw new Error("Azgaar regenerate did not produce a different seed");
-await page.screenshot({ path: `${evidenceDir}/11-different-seed.png`, fullPage: false });
+async function saveScreenshot(name) {
+  const path = `${evidenceDir}/${name}`;
+  await stage.screenshot({ path });
+  if (fs.statSync(path).size < 10000) throw new Error(`Screenshot looks blank: ${name}`);
+}
 
-const externalNoise = consoleMessages.filter(message => !message.includes("ERR_NETWORK_ACCESS_DENIED") && !message.includes("Failed to load resource") && !message.includes("Generate map for seed") && !message.includes("Generate new random map"));
-if (pageErrors.length || externalNoise.length) throw new Error(JSON.stringify({ pageErrors, consoleMessages: externalNoise }));
-console.log(JSON.stringify({
-  screenshots: 11,
-  layers: Object.keys(layerAssertions),
-  edit: { markerCountBefore, markerCountAfter },
-  seeds: { initialSeed, regeneratedSeed },
-  consoleMessages,
-  pageErrors,
+const initial = await engine.evaluate(element => ({
+  status: element.getAttribute("data-init-status"),
+  cells: Number(element.getAttribute("data-cell-count")),
+  settlements: Number(element.getAttribute("data-settlement-count")),
+  rivers: Number(element.getAttribute("data-river-count")),
+  visibleIframe: Boolean(element.querySelector("iframe") && getComputedStyle(element.querySelector("iframe")).opacity !== "0"),
+  labels: element.querySelectorAll(".atlas-settlement-label").length,
 }));
-await browser.close();
+if (initial.status !== "ready" || initial.cells < 1000 || initial.settlements < 50 || initial.rivers < 1) throw new Error(`Physical Azgaar snapshot is incomplete: ${JSON.stringify(initial)}`);
+if (initial.visibleIframe) throw new Error("The Azgaar page is still visible instead of being used as a data engine");
+await saveScreenshot("01-physical-atlas.png");
 
+const marker = page.locator(".atlas-settlement-marker").first();
+if (await marker.count() < 1) throw new Error("No settlement marker is visible at atlas scale");
+await marker.click();
+await page.waitForFunction(() => Number(document.querySelector("[data-zoom-level]")?.getAttribute("data-zoom-level") ?? 0) >= 2.7);
+
+const zoomLevels = [];
+const stageBox = await stage.boundingBox();
+if (!stageBox) throw new Error("Atlas stage has no bounds");
+for (let index = 0; index < 12; index += 1) {
+  await page.mouse.move(stageBox.x + stageBox.width / 2, stageBox.y + stageBox.height / 2);
+  await page.mouse.wheel(0, -420);
+  await page.waitForTimeout(70);
+  zoomLevels.push(Number(await page.locator("[data-zoom-level]").getAttribute("data-zoom-level")));
+  await saveScreenshot(`zoom-${String(index + 1).padStart(2, "0")}.png`);
+}
+const deepZoom = await engine.evaluate(element => ({
+  zoom: Number(element.querySelector("[data-zoom-level]")?.getAttribute("data-zoom-level")),
+  buildings: element.querySelectorAll('[data-map-object="building"]').length,
+  roads: element.querySelectorAll(".settlement-primary-road,.settlement-secondary-road,.atlas-road").length,
+  trees: element.querySelectorAll(".tree-cluster").length,
+  blankStage: !element.querySelector("canvas, svg"),
+}));
+if (deepZoom.zoom < 10 || deepZoom.buildings < 1 || deepZoom.blankStage) throw new Error(`Deep zoom did not expose a continuous settlement detail: ${JSON.stringify(deepZoom)}`);
+
+const buildingPoint = await page.evaluate(() => {
+  const stage = document.querySelector(".atlas-map-stage");
+  const stageBounds = stage?.getBoundingClientRect();
+  if (!stageBounds) return null;
+  for (const element of Array.from(document.querySelectorAll('[data-map-object="building"]'))) {
+    const bounds = element.getBoundingClientRect();
+    if (bounds.width > 4 && bounds.height > 4 && bounds.right > stageBounds.left && bounds.left < stageBounds.right && bounds.bottom > stageBounds.top && bounds.top < stageBounds.bottom) return { id: element.getAttribute("data-building-id"), x: Math.max(stageBounds.left + 2, bounds.left + bounds.width / 2), y: Math.max(stageBounds.top + 2, bounds.top + bounds.height / 2) };
+  }
+  return null;
+});
+if (!buildingPoint) throw new Error("No visible building is available for the edit scenario");
+await page.locator(`[data-building-id="${buildingPoint.id}"]`).evaluate(element => element.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window })));
+const nameInput = page.getByLabel("Building name");
+await nameInput.fill("Edited Atlas House");
+await page.getByRole("button", { name: "Save name" }).click();
+await page.getByRole("button", { name: "Add nearby building" }).click();
+const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("fantasy-world-studio:world") ?? "{}"));
+if (!Array.isArray(stored.customBuildings) || !stored.customBuildings.some(building => building.name === "Edited Atlas House")) throw new Error("Building edit was not persisted to world data");
+
+await page.mouse.wheel(0, 3200);
+await page.waitForTimeout(150);
+const zoomOut = Number(await page.locator("[data-zoom-level]").getAttribute("data-zoom-level"));
+await saveScreenshot("14-zoom-out.png");
+if (zoomOut >= deepZoom.zoom) throw new Error("Zoom out did not reduce the camera scale");
+
+await page.reload({ waitUntil: "domcontentloaded" });
+await page.locator('[data-init-status="ready"]').waitFor({ timeout: 45000 });
+const reloadedStored = await page.evaluate(() => JSON.parse(localStorage.getItem("fantasy-world-studio:world") ?? "{}"));
+if (!reloadedStored.customBuildings.some(building => building.name === "Edited Atlas House")) throw new Error("Edited building disappeared after reload");
+await saveScreenshot("15-save-reload.png");
+
+await page.getByRole("button", { name: "Studio shell" }).click();
+await page.getByTitle("New world").click();
+const newSeed = await page.evaluate(() => JSON.parse(localStorage.getItem("fantasy-world-studio:world") ?? "{}").seed);
+await page.getByRole("button", { name: "Azgaar core" }).click();
+await page.locator('[data-init-status="ready"]').waitFor({ timeout: 45000 });
+const validationSeeds = [newSeed, 1525787822, 412776072, 93898132, 1927588892];
+const worldRuns = [];
+for (let index = 0; index < validationSeeds.length; index += 1) {
+  const seed = validationSeeds[index];
+  if (index > 0) {
+    await page.evaluate(nextSeed => {
+      const world = JSON.parse(localStorage.getItem("fantasy-world-studio:world") ?? "{}");
+      world.seed = nextSeed;
+      world.name = `Validation world ${nextSeed}`;
+      localStorage.setItem("fantasy-world-studio:world", JSON.stringify(world));
+    }, seed);
+    await page.reload({ waitUntil: "domcontentloaded" });
+  }
+  await page.locator('[data-init-status="ready"]').waitFor({ timeout: 45000 });
+  const fingerprint = await engine.evaluate(element => `${element.getAttribute("data-cell-count")}:${element.getAttribute("data-settlement-count")}:${Array.from(element.querySelectorAll(".atlas-settlement-label")).slice(0, 4).map(label => label.textContent).join("|")}`);
+  worldRuns.push({ seed, fingerprint });
+}
+if (new Set(worldRuns.map(run => run.seed)).size !== worldRuns.length) throw new Error(`New-world repeatability test generated duplicate seeds: ${JSON.stringify(worldRuns)}`);
+if (newSeed === initial.seed) throw new Error("New world reused the initial seed");
+await page.evaluate(seed => {
+  const world = JSON.parse(localStorage.getItem("fantasy-world-studio:world") ?? "{}");
+  world.seed = seed;
+  localStorage.setItem("fantasy-world-studio:world", JSON.stringify(world));
+}, validationSeeds[0]);
+await page.reload({ waitUntil: "domcontentloaded" });
+await page.locator('[data-init-status="ready"]').waitFor({ timeout: 45000 });
+const repeatFingerprint = await engine.evaluate(element => `${element.getAttribute("data-cell-count")}:${element.getAttribute("data-settlement-count")}:${Array.from(element.querySelectorAll(".atlas-settlement-label")).slice(0, 4).map(label => label.textContent).join("|")}`);
+if (repeatFingerprint !== worldRuns[0].fingerprint) throw new Error("The same seed did not reproduce the same visible atlas fingerprint");
+await saveScreenshot("16-new-world.png");
+
+const knownExternal = (value) => /googletagmanager|fonts\.gstatic|ERR_NAME_NOT_RESOLVED|Generate map for seed|Options\.restore: invalid "app" values replaced with defaults|Unresolved depressions:/.test(value);
+const relevantConsole = consoleMessages.filter(message => !knownExternal(message.text));
+const relevantFailed = failedRequests.filter(request => !knownExternal(request.url) && request.error !== "net::ERR_ABORTED");
+const relevantBad = badResponses.filter(response => response.status !== 404 || !response.url.endsWith("/favicon.ico"));
+if (pageErrors.length || relevantConsole.length || relevantFailed.length || relevantBad.length) throw new Error(JSON.stringify({ pageErrors, relevantConsole, relevantFailed, relevantBad }));
+
+console.log(JSON.stringify({ screenshots: 16, timings: { domLoadedMs: Math.round(domLoadedMs), readyMs: Math.round(readyMs) }, initial, zoomLevels, deepZoom, zoomOut, newSeed, worldRuns, persistedCustomBuildings: reloadedStored.customBuildings.length, consoleMessages, failedRequests, badResponses }, null, 2));
+await browser.close();

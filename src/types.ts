@@ -53,6 +53,10 @@ export interface Building {
   kind: "inn" | "temple" | "market" | "house" | "keep";
 }
 
+export interface CustomBuilding extends Building {
+  settlementId: string;
+}
+
 export interface Settlement {
   id: string;
   name: string;
@@ -80,9 +84,9 @@ export interface WorldData {
   updatedAt: number;
   terrain: TerrainGeometry;
   settlements: Settlement[];
+  customBuildings: CustomBuilding[];
   routes: Route[];
   forests: ForestPatch[];
   markers: WorldMarker[];
   layers: Record<LayerId, boolean>;
 }
-

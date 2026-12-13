@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 — 2026-12-13
+
+- Replaced the visible Azgaar iframe map with a Studio-owned physical atlas renderer.
+- Added a documented `FMG.pack` adapter for geographic cells, height, features, rivers, routes, settlements and states.
+- Added explicit initialization phases and a retryable error state; a 1×1 bootstrap viewport bug that broke Azgaar heightmap generation was fixed.
+- Added semantic zoom from atlas to generated settlement streets, parcels, roofed buildings and editable custom building overrides without a scene swap.
+- Added persisted custom building rename/add interactions and a built-in map tool strip for routes, markers and labels.
+- Removed the embedded analytics request and added a local favicon to keep the startup diagnostic clean in offline environments.
+- Replaced the old iframe-based Azgaar Playwright test with a 16-screenshot acceptance flow.
+
 ## 0.3.0 — 2026-12-13
 
 - Changed the default map core to an embedded Azgaar Fantasy Map Generator v1.162.0 runtime.
@@ -46,4 +56,3 @@
 - Rebalanced city LOD toward many smaller building blocks instead of a few oversized rectangles.
 - Limited dense city geometry to the focused settlement while keeping lightweight silhouettes for other settlements.
 - Added a city ground mask, ring roads, radial streets and roofed building parcels to the focused settlement LOD.
-
