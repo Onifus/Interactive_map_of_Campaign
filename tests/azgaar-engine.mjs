@@ -56,6 +56,39 @@ await saveScreenshot("01-physical-atlas.png");
 
 const marker = page.locator(".atlas-settlement-marker").first();
 if (await marker.count() < 1) throw new Error("No settlement marker is visible at atlas scale");
+const village = await page.evaluate(() => {
+  const burgs = document.querySelector(".azgaar-bootstrap-frame")?.contentWindow?.FMG?.pack?.burgs ?? [];
+  const visibleIds = new Set(Array.from(document.querySelectorAll(".atlas-settlement-object"), element => element.getAttribute("data-settlement-id")));
+  const burg = burgs.find(candidate => candidate.group === "village" && visibleIds.has(`burg-${candidate.i}`));
+  return burg ? { id: `burg-${burg.i}`, name: burg.name } : null;
+});
+if (!village) throw new Error("No visible village is available for the village LOD check");
+const villageCircle = page.locator(`[data-settlement-id="${village.id}"] .atlas-settlement-marker circle`);
+const villageCircleBox = await villageCircle.boundingBox();
+if (!villageCircleBox) throw new Error("Village marker has no bounds");
+await villageCircle.click();
+await page.waitForFunction(() => Number(document.querySelector("[data-zoom-level]")?.getAttribute("data-zoom-level") ?? 0) >= 2.7);
+const focusedVillageCircle = await villageCircle.boundingBox();
+if (!focusedVillageCircle) throw new Error("Selected village disappeared from the map");
+await page.mouse.move(focusedVillageCircle.x + focusedVillageCircle.width / 2, focusedVillageCircle.y + focusedVillageCircle.height / 2);
+for (let index = 0; index < 8; index += 1) {
+  await page.mouse.wheel(0, -360);
+  await page.waitForTimeout(90);
+}
+await page.waitForFunction(id => document.querySelectorAll(`[data-settlement-id="${id}"] .village-house-glyph`).length >= 8, village.id, { timeout: 15000 });
+const villageLod = await page.evaluate(id => {
+  const settlement = document.querySelector(`[data-settlement-id="${id}"]`);
+  return {
+    group: settlement?.getAttribute("data-settlement-group"),
+    houses: settlement?.querySelectorAll(".village-house-glyph").length ?? 0,
+    localRoads: settlement?.querySelectorAll(".settlement-primary-road,.settlement-secondary-road,.village-glyph-roads path").length ?? 0,
+    markerVisible: Boolean(settlement?.querySelector(".atlas-settlement-marker circle")),
+  };
+}, village.id);
+if (villageLod.group !== "village" || villageLod.houses < 8 || villageLod.localRoads < 2 || !villageLod.markerVisible) throw new Error(`Village LOD is incomplete: ${JSON.stringify(villageLod)}`);
+await saveScreenshot("village-lod.png");
+await page.reload({ waitUntil: "domcontentloaded" });
+await page.locator('[data-init-status="ready"]').waitFor({ timeout: 45000 });
 await marker.click();
 await page.waitForFunction(() => Number(document.querySelector("[data-zoom-level]")?.getAttribute("data-zoom-level") ?? 0) >= 2.7);
 
@@ -207,7 +240,7 @@ const relevantFailed = failedRequests.filter(request => !knownExternal(request.u
 const relevantBad = badResponses.filter(response => response.status !== 404 || !response.url.endsWith("/favicon.ico"));
 if (pageErrors.length || relevantConsole.length || relevantFailed.length || relevantBad.length) throw new Error(JSON.stringify({ pageErrors, relevantConsole, relevantFailed, relevantBad }));
 
-console.log(JSON.stringify({ screenshots: 17, timings: { domLoadedMs: Math.round(domLoadedMs), readyMs: Math.round(readyMs) }, initial, zoomLevels, performance: performanceMeasurement, deepZoom, zoomOut, newSeed, worldRuns, persistedCustomBuildings: reloadedStored.customBuildings.length, consoleMessages, failedRequests, badResponses }, null, 2));
+console.log(JSON.stringify({ screenshots: 18, timings: { domLoadedMs: Math.round(domLoadedMs), readyMs: Math.round(readyMs) }, initial, village, villageLod, zoomLevels, performance: performanceMeasurement, deepZoom, zoomOut, newSeed, worldRuns, persistedCustomBuildings: reloadedStored.customBuildings.length, consoleMessages, failedRequests, badResponses }, null, 2));
 await context.close();
 await browser.close();
 

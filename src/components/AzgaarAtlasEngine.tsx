@@ -522,7 +522,7 @@ export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, on
   };
 
   const stageSize = stageRef.current;
-  const visibleSettlements = snapshot && stageSize ? snapshot.settlements.filter((settlement) => visibleAtScale(settlement, viewport.scale) && visibleInMap(settlement, viewport, snapshot, stageSize.clientWidth, stageSize.clientHeight)) : [];
+  const visibleSettlements = snapshot && stageSize ? snapshot.settlements.filter((settlement) => (settlement.id === selectedId || visibleAtScale(settlement, viewport.scale)) && visibleInMap(settlement, viewport, snapshot, stageSize.clientWidth, stageSize.clientHeight)) : [];
   const visibleRivers = snapshot && stageSize ? snapshot.rivers.filter((river) => visiblePath(river.points, viewport, snapshot, stageSize.clientWidth, stageSize.clientHeight)) : snapshot?.rivers ?? [];
   const visibleRoutes = snapshot && stageSize ? snapshot.routes.filter((route) => visiblePath(route.points, viewport, snapshot, stageSize.clientWidth, stageSize.clientHeight)) : snapshot?.routes ?? [];
   const visibleTiles = snapshot && stageSize ? tileManagerRef.current.getVisibleTiles(snapshot, viewport, stageSize.clientWidth, stageSize.clientHeight, 1) : [];
@@ -650,12 +650,14 @@ function TreeCluster({ cell, zoom, metrics }: { cell: AzgaarCell; zoom: number; 
 function SettlementLandscape({ settlement, detail, zoom, metrics }: { settlement: AzgaarSettlement; detail: SettlementDetail | undefined; zoom: number; metrics: AzgaarSnapshot["metrics"] }) {
   if (!detail) return null;
   const opacity = clamp((zoom - 1.4) / 2.2, 0, 0.68);
+  const village = settlement.group === "village";
   const meter = Math.max(1, metrics.metersPerWorldUnit);
   const boundaryStroke = Math.max(0.04, 12 / meter);
   const parcelStroke = Math.max(0.025, 3 / meter);
-  const primaryRoadWidth = Math.max(0.0015, 18 / meter);
-  const secondaryRoadWidth = Math.max(0.001, 8 / meter);
-  const showDistrictTerrain = zoom < 12;
+  const villageRoadScale = village ? 1 / Math.max(1, zoom) : 0;
+  const primaryRoadWidth = Math.max(0.0015, 18 / meter, villageRoadScale * 1.4);
+  const secondaryRoadWidth = Math.max(0.001, 8 / meter, villageRoadScale * 0.82);
+  const showDistrictTerrain = zoom < 12 || village && zoom < 20;
   return <g className="settlement-landscape" opacity={opacity} data-settlement-landscape={settlement.id}>
     {showDistrictTerrain && <polygon points={pointsToPath(detail.boundary)} fill={settlement.capital ? "#9d8760" : "#aa966d"} stroke="#6e5d4c" strokeWidth={boundaryStroke} />}
     {showDistrictTerrain && detail.fields.map((field, index) => <polygon key={`field-${index}`} points={pointsToPath(field)} fill="#baa56d" opacity="0.56" stroke="#8c7853" strokeWidth={parcelStroke} />)}
@@ -667,20 +669,28 @@ function SettlementLandscape({ settlement, detail, zoom, metrics }: { settlement
 
 function SettlementObject({ settlement, detail, zoom, detailed, selected, onSelect, onOpen, onSelectBuilding, snapshot, customBuildings }: { settlement: AzgaarSettlement; detail: SettlementDetail | undefined; zoom: number; detailed: boolean; selected: boolean; onSelect: (settlement: Settlement) => void; onOpen: (settlement: Settlement) => void; onSelectBuilding: (building: Building) => void; snapshot: AzgaarSnapshot; customBuildings: CustomBuilding[] }) {
   const synthetic = syntheticSettlement(settlement, snapshot);
+  const village = settlement.group === "village";
   const detailOpacity = clamp((zoom - 2) / 2.5, 0, 1);
   const blockOpacity = clamp((zoom - 4.5) / 2.5, 0, 0.88);
-  const buildingOpacity = clamp((zoom - 7) / 3.2, 0, 1);
+  const buildingOpacity = clamp((zoom - (village ? 5.2 : 7)) / (village ? 2.4 : 3.2), 0, 1);
   const iconScale = 1 / zoom;
   const overrides = new Map(customBuildings.filter((building) => building.settlementId === settlement.id).map((building) => [building.id, building]));
   const generatedIds = new Set(detail?.buildings.map((building) => building.id) ?? []);
   const buildings = detail ? [...detail.buildings.map((building) => overrides.get(building.id) ?? building), ...customBuildings.filter((building) => building.settlementId === settlement.id && !generatedIds.has(building.id))] : [];
   const showBlocks = zoom < 12;
   const showWall = zoom < 16;
-  return <g className={`atlas-settlement-object ${selected ? "is-selected" : ""}`} data-map-object="settlement" data-settlement-id={settlement.id} onClick={(event) => { event.stopPropagation(); onSelect(synthetic); onOpen(synthetic); }}>
+  const villageSpread = detail ? Math.min(4, Math.max(1, 0.9 / Math.max(0.001, detail.radius))) : 1;
+  const villageSpreadY = villageSpread * 1.8;
+  return <g className={`atlas-settlement-object ${village ? "is-village" : ""} ${selected ? "is-selected" : ""}`} data-map-object="settlement" data-settlement-id={settlement.id} data-settlement-group={settlement.group} onClick={(event) => { event.stopPropagation(); onSelect(synthetic); onOpen(synthetic); }}>
     {detailed && detail && <>
+      {village && <ellipse className="settlement-village-common" cx={settlement.x} cy={settlement.y} rx={Math.max(detail.radius * 0.14 * villageSpread, 22 / Math.max(1, zoom))} ry={Math.max(detail.radius * 0.1 * villageSpreadY, 14 / Math.max(1, zoom))} opacity={clamp((zoom - 3) / 2.5, 0.18, 0.82)} />}
       {showBlocks && <polygon points={pointsToPath(detail.boundary)} fill="#8b704e" opacity={detailOpacity * 0.14} stroke="#c39163" strokeWidth={Math.max(0.002, 12 / snapshot.metrics.metersPerWorldUnit)} />}
       {showBlocks && <g opacity={blockOpacity}>{detail.blocks.map((block, index) => <polygon key={`block-${index}`} points={pointsToPath(block)} fill="#a98a61" opacity="0.45" stroke="#715b46" strokeWidth={Math.max(0.001, 3 / snapshot.metrics.metersPerWorldUnit)} />)}</g>}
-      {buildingOpacity > 0.01 && <g opacity={buildingOpacity}>{buildings.map((building) => <BuildingObject key={building.id} building={building} onSelect={onSelectBuilding} />)}</g>}
+      {buildingOpacity > 0.01 && (!village || zoom >= 220) && <g opacity={buildingOpacity}>{buildings.map((building) => <BuildingObject key={building.id} building={building} onSelect={onSelectBuilding} />)}</g>}
+      {village && zoom >= 5.2 && zoom < 220 && <>
+        <VillageRoadGlyphs buildings={buildings} center={settlement} radius={detail.radius} spreadX={villageSpread} spreadY={villageSpreadY} zoom={zoom} />
+        <g className="village-house-glyphs" opacity={clamp((zoom - 5.2) / 2.4, 0, 0.94)}>{buildings.map((building, index) => <VillageHouseGlyph key={`village-glyph-${building.id}`} building={building} center={settlement} radius={detail.radius} spreadX={villageSpread} spreadY={villageSpreadY} zoom={zoom} index={index} count={buildings.length} onSelect={onSelectBuilding} />)}</g>
+      </>}
       {showWall && detail.wall && <polygon points={pointsToPath(detail.wall)} fill="none" stroke="#625242" strokeWidth={Math.max(0.04, 16 / snapshot.metrics.metersPerWorldUnit)} opacity={clamp((zoom - 4) / 3, 0, 0.8)} />}
     </>}
     <g className="atlas-settlement-marker" transform={`translate(${settlement.x} ${settlement.y}) scale(${iconScale})`} data-map-object="settlement-marker">
@@ -698,6 +708,43 @@ function BuildingObject({ building, onSelect }: { building: LocalBuilding | Buil
     <rect x={building.x} y={building.y} width={building.width} height={building.height} rx={Math.max(0.0002, building.width * 0.12)} fill={building.kind === "keep" ? "#8c7b62" : building.kind === "market" ? "#bc8057" : "#c39d6d"} stroke="#554333" strokeWidth={Math.max(0.00035, building.width * 0.05)} />
     <path d={`M${building.x - building.width * 0.1} ${building.y}L${building.x + building.width / 2} ${building.y - building.height * 0.38}L${building.x + building.width * 1.1} ${building.y}Z`} fill={building.kind === "keep" ? "#5b5148" : "#8f5d48"} stroke="#4b3b32" strokeWidth={Math.max(0.0003, building.width * 0.042)} />
     <path d={`M${building.x + building.width * 0.2} ${building.y + building.height * 0.55}h${building.width * 0.22}`} stroke="#eed8ac" strokeWidth={Math.max(0.0003, building.width * 0.045)} opacity="0.72" />
+  </g>;
+}
+
+function villageGlyphPosition(building: LocalBuilding | Building, center: AzgaarPoint, radius: number, spreadX: number, spreadY: number, index: number, count: number): AzgaarPoint {
+  const noise = (Math.abs(hashSeed(building.id)) % 1000) / 1000;
+  const angle = (Math.PI * 2 * index) / Math.max(1, count) + (noise - 0.5) * 0.72;
+  const ring = 0.46 + (index % 3) * 0.16 + noise * 0.12;
+  return {
+    x: center.x + Math.cos(angle) * radius * spreadX * 0.42 * ring,
+    y: center.y + Math.sin(angle) * radius * spreadY * 0.34 * ring,
+  };
+}
+
+function VillageRoadGlyphs({ buildings, center, radius, spreadX, spreadY, zoom }: { buildings: Array<LocalBuilding | Building>; center: AzgaarPoint; radius: number; spreadX: number; spreadY: number; zoom: number }) {
+  const points = buildings.map((building, index) => villageGlyphPosition(building, center, radius, spreadX, spreadY, index, buildings.length));
+  const anchors = points.filter((_, index) => index % 3 === 0);
+  const ordered = [...points].sort((a, b) => Math.atan2(a.y - center.y, a.x - center.x) - Math.atan2(b.y - center.y, b.x - center.x));
+  const loop = ordered.length > 3 ? `M${ordered.map((point) => `${point.x} ${point.y}`).join("L")}L${ordered[0].x} ${ordered[0].y}` : "";
+  return <g className="village-glyph-roads" opacity={0.78}>
+    {loop && <path d={loop} stroke="#76563f" strokeWidth={Math.max(0.014, 0.82 / Math.max(1, zoom))} strokeLinecap="round" strokeLinejoin="round" fill="none" opacity="0.72" />}
+    {anchors.map((point, index) => <path key={index} d={`M${center.x} ${center.y}Q${(center.x + point.x) / 2} ${(center.y + point.y) / 2} ${point.x} ${point.y}`} stroke="#76563f" strokeWidth={Math.max(0.014, 1.05 / Math.max(1, zoom))} strokeLinecap="round" fill="none" />)}
+  </g>;
+}
+
+function VillageHouseGlyph({ building, center, radius, spreadX, spreadY, zoom, index, count, onSelect }: { building: LocalBuilding | Building; center: AzgaarPoint; radius: number; spreadX: number; spreadY: number; zoom: number; index: number; count: number; onSelect: (building: Building) => void }) {
+  const nextBuilding: Building = { id: building.id, name: building.name, x: building.x, y: building.y, width: building.width, height: building.height, kind: building.kind === "warehouse" ? "house" : building.kind };
+  const rotation = "rotation" in building ? building.rotation : 0;
+  const glyphCenter = villageGlyphPosition(building, center, radius, spreadX, spreadY, index, count);
+  const centerX = glyphCenter.x;
+  const centerY = glyphCenter.y;
+  const size = 9.5 / Math.max(1, zoom);
+  const height = size * 0.78;
+  const strokeWidth = Math.max(0.018, 0.92 / Math.max(1, zoom));
+  const roof = building.kind === "market" ? "#9a654b" : building.kind === "warehouse" ? "#806951" : "#8d5d49";
+  return <g className="atlas-building-object village-house-glyph" data-map-object="building" data-building-id={building.id} transform={`translate(${centerX} ${centerY}) rotate(${rotation})`} onClick={(event) => { event.stopPropagation(); onSelect(nextBuilding); }} tabIndex={0} role="button" aria-label={building.name}>
+    <rect x={-size * 0.46} y={-height * 0.18} width={size * 0.92} height={height * 0.62} rx={size * 0.08} fill="#d3b27e" stroke="#554333" strokeWidth={strokeWidth} />
+    <path d={`M${-size * 0.58} ${height * 0.1}L0 ${-height * 0.56}L${size * 0.58} ${height * 0.1}Z`} fill={roof} stroke="#4b3b32" strokeWidth={strokeWidth} strokeLinejoin="round" />
   </g>;
 }
 

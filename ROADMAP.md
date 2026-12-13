@@ -26,6 +26,7 @@
 - [x] Editable global-coordinate buildings
 - [ ] Region submaps with independent geometry
 - [x] Context-aware deterministic settlement footprint, roads and parcels
+- [x] Village-specific organic LOD with compact homes, common, local roads and fields
 - [x] Worker-backed lazy settlement detail generation with bounded cache
 - [ ] Regeneration locks and object-level provenance
 - [ ] Floors, interiors and dungeon maps

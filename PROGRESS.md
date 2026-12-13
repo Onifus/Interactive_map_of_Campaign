@@ -1,5 +1,14 @@
 # Progress
 
+## 2026-12-14 — Compact village LOD and connected local roads
+
+Reworked the village scale so a village reads as a small settlement embedded in its landscape instead of a city-sized empty footprint:
+
+- selected villages remain mounted while the camera focuses and zooms, so the settlement marker does not disappear during the transition
+- village generation now uses a compact physical radius, 12–36 deterministic homes, a shared green/common, garden fields and no long-distance radial arrival roads
+- village LOD renders an irregular local loop with short branches and roofed house glyphs before the physical street-detail threshold; the deep view still uses the same world coordinates and editable objects
+- Playwright now selects a real generated village and verifies its houses, local roads and marker during zoom; the evidence screenshot is stored outside the repository
+
 ## 2026-12-13 — Atomic camera commit without rollback frame
 
 Removed the visible rollback at the end of a wheel gesture:
