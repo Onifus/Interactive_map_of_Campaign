@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import type { Building, CustomBuilding, MapStyle, Mode, Point, Settlement, ToolId, WorldData } from "../types";
 import { extractAzgaarSnapshot } from "../map-engine/azgaar/bridge";
 import type { AzgaarCell, AzgaarPoint, AzgaarSettlement, AzgaarSnapshot } from "../map-engine/azgaar/types";
@@ -302,6 +302,7 @@ export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, on
   const viewportCommitRef = useRef<number | null>(null);
   const wheelIntentRef = useRef({ clientX: 0, clientY: 0, deltaY: 0 });
   const wheelHandlerRef = useRef<(event: globalThis.WheelEvent) => void>(() => undefined);
+  const pendingCameraClearRef = useRef(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [status, setStatus] = useState<InitStatus>("app-init");
   const [error, setError] = useState("");
@@ -347,7 +348,7 @@ export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, on
     };
   }, [source, reloadKey]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = canvasRef.current;
     const stage = stageRef.current;
     if (!canvas || !stage || !snapshot) return;
@@ -357,6 +358,13 @@ export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, on
     observer.observe(stage);
     return () => observer.disconnect();
   }, [snapshot, styleMode, viewport]);
+
+  useLayoutEffect(() => {
+    if (!pendingCameraClearRef.current) return;
+    pendingCameraClearRef.current = false;
+    stageRef.current?.classList.remove("is-camera-moving");
+    cameraRef.current?.style.setProperty("transform", "none");
+  }, [viewport]);
 
   useEffect(() => () => {
     if (wheelFrameRef.current !== null) cancelAnimationFrame(wheelFrameRef.current);
@@ -425,9 +433,9 @@ export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, on
       window.clearTimeout(viewportCommitRef.current);
       viewportCommitRef.current = null;
     }
-    stageRef.current?.classList.remove("is-camera-moving");
     const clamped = applyViewportToDom(next);
     committedViewportRef.current = clamped;
+    pendingCameraClearRef.current = true;
     setViewport(clamped);
     if (notify) onZoomChange(clamped.scale);
   };
@@ -436,11 +444,7 @@ export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, on
     if (viewportCommitRef.current !== null) window.clearTimeout(viewportCommitRef.current);
     viewportCommitRef.current = window.setTimeout(() => {
       viewportCommitRef.current = null;
-      stageRef.current?.classList.remove("is-camera-moving");
-      const clamped = applyViewportToDom(viewportRef.current);
-      committedViewportRef.current = clamped;
-      setViewport(clamped);
-      onZoomChange(clamped.scale);
+      commitViewport(viewportRef.current);
     }, 48);
   };
 

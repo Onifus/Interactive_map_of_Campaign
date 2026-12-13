@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.4 — 2026-12-13
+
+- Fixed the one-frame camera rollback when a provisional wheel transform was committed to the SVG `viewBox` and canvas renderer.
+- Made the settled terrain redraw layout-synchronous and added frame-level Playwright coverage for the camera/view transition.
+
 ## 0.4.3 — 2026-12-13
 
 - Fixed wheel zoom allowing the browser page to scroll underneath the map, which caused an apparent upward jump after zooming.

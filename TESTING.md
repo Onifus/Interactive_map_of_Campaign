@@ -7,6 +7,7 @@
 - Playwright Chromium acceptance at 1440×900 — passed: 4,185 Azgaar cells, 568 settlements, 30 rivers, physical metrics, hidden bootstrap iframe, 12 continuous zoom screenshots, additional physical zoom to 3.9 m/px, 54 generated buildings, 19 local road elements, 31 cached settlement details, building rename/add, reload persistence and five deterministic seeds.
 - Playwright rapid-wheel measurement — passed: 132 animation frames in 2.2 s, maximum observed gap 33.4 ms, 2 gaps over 32 ms. The committed viewport uses canvas/SVG bounds; the moving camera uses only a relative provisional transform.
 - Playwright wheel-anchor regression — passed: `window.scrollY` and the atlas stage's vertical position remain unchanged during wheel zoom; the wheel listener is explicitly non-passive.
+- Playwright camera-commit regression — passed: no frame clears the provisional camera transform while the previous SVG `viewBox` is still active; the settled view updates atomically with the layout-synchronous canvas redraw.
 - Playwright video evidence — recorded in the external Codex visualization evidence directory. The regular Playwright Chromium fallback was used because the browser plugin was unavailable in this environment.
 
 ## Automated checks

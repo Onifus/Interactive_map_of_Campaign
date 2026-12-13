@@ -82,9 +82,28 @@ const performancePromise = page.evaluate(() => new Promise(resolve => {
   requestAnimationFrame(tick);
 }));
 const wheelBaseline = { scrollY: await page.evaluate(() => window.scrollY), stageY: (await stage.boundingBox())?.y ?? 0 };
+const committedViewBeforeWheel = await page.locator(".atlas-vector-layer").getAttribute("viewBox");
+const continuityPromise = page.evaluate(initialView => new Promise(resolve => {
+  const camera = document.querySelector(".atlas-camera");
+  const vector = document.querySelector(".atlas-vector-layer");
+  let sawCameraMotion = false;
+  let rollbackFrames = 0;
+  const started = performance.now();
+  const tick = now => {
+    const transform = camera?.style.transform ?? "none";
+    const view = vector?.getAttribute("viewBox");
+    if (transform && transform !== "none") sawCameraMotion = true;
+    if (sawCameraMotion && (!transform || transform === "none") && view === initialView) rollbackFrames += 1;
+    if (now - started < 180) requestAnimationFrame(tick);
+    else resolve({ rollbackFrames });
+  };
+  requestAnimationFrame(tick);
+}), committedViewBeforeWheel);
 await page.mouse.move(stageBox.x + stageBox.width / 2, stageBox.y + stageBox.height / 2);
 await page.mouse.wheel(0, -180);
 await page.waitForTimeout(140);
+const continuity = await continuityPromise;
+if (continuity.rollbackFrames > 0) throw new Error(`Camera committed through an old viewBox: ${JSON.stringify(continuity)}`);
 const wheelAfter = { scrollY: await page.evaluate(() => window.scrollY), stageY: (await stage.boundingBox())?.y ?? 0 };
 if (wheelAfter.scrollY !== wheelBaseline.scrollY || Math.abs(wheelAfter.stageY - wheelBaseline.stageY) > 0.5) throw new Error(`Wheel zoom moved the page: ${JSON.stringify({ wheelBaseline, wheelAfter })}`);
 for (let index = 0; index < 12; index += 1) {

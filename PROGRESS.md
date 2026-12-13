@@ -1,5 +1,15 @@
 # Progress
 
+## 2026-12-13 — Atomic camera commit without rollback frame
+
+Removed the visible rollback at the end of a wheel gesture:
+
+- the settled viewport now updates SVG `viewBox` and canvas terrain in `useLayoutEffect`
+- the provisional camera transform is cleared only after those new pixels are ready, so the old committed view is never painted between zoom steps
+- Playwright now watches the camera and `viewBox` transition frame by frame and fails if the transform is cleared while the old view is still active
+
+The fix keeps the existing cursor-centered world coordinate math and does not add a scene handoff.
+
 ## 2026-12-13 — Wheel anchor and page-scroll lock
 
 Fixed the remaining zoom jump reported during wheel navigation:
