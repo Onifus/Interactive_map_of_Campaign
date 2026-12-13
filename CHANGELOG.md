@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 — 2026-12-13
+
+- Fixed wheel-zoom lag by keeping camera motion outside the React render path and committing LOD after the gesture settles.
+- Added viewport culling for Azgaar rivers/routes and focused-city detail culling at deep zoom.
+- Disabled expensive SVG filters while the camera is moving, restoring the full cartographic treatment when it stops.
+
 ## 0.4.0 — 2026-12-13
 
 - Replaced the visible Azgaar iframe map with a Studio-owned physical atlas renderer.
@@ -56,3 +62,4 @@
 - Rebalanced city LOD toward many smaller building blocks instead of a few oversized rectangles.
 - Limited dense city geometry to the focused settlement while keeping lightweight silhouettes for other settlements.
 - Added a city ground mask, ring roads, radial streets and roofed building parcels to the focused settlement LOD.
+

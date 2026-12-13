@@ -183,12 +183,34 @@ function toLegacyPoint(point: AzgaarPoint, snapshot: AzgaarSnapshot): Point {
 }
 
 function visibleInMap(settlement: AzgaarSettlement, viewport: Viewport, snapshot: AzgaarSnapshot, stageWidth: number, stageHeight: number): boolean {
+  const bounds = visibleWorldBounds(viewport, snapshot, stageWidth, stageHeight);
+  return settlement.x >= bounds.left && settlement.x <= bounds.right && settlement.y >= bounds.top && settlement.y <= bounds.bottom;
+}
+
+function visibleWorldBounds(viewport: Viewport, snapshot: AzgaarSnapshot, stageWidth: number, stageHeight: number): { left: number; top: number; right: number; bottom: number } {
   const padding = viewport.scale > 6 ? 24 : viewport.scale > 2.2 ? 52 : 80;
-  const left = ((-viewport.x / viewport.scale) / stageWidth) * snapshot.width - padding;
-  const top = ((-viewport.y / viewport.scale) / stageHeight) * snapshot.height - padding;
-  const right = (((stageWidth - viewport.x) / viewport.scale) / stageWidth) * snapshot.width + padding;
-  const bottom = (((stageHeight - viewport.y) / viewport.scale) / stageHeight) * snapshot.height + padding;
-  return settlement.x >= left && settlement.x <= right && settlement.y >= top && settlement.y <= bottom;
+  return {
+    left: ((-viewport.x / viewport.scale) / stageWidth) * snapshot.width - padding,
+    top: ((-viewport.y / viewport.scale) / stageHeight) * snapshot.height - padding,
+    right: (((stageWidth - viewport.x) / viewport.scale) / stageWidth) * snapshot.width + padding,
+    bottom: (((stageHeight - viewport.y) / viewport.scale) / stageHeight) * snapshot.height + padding,
+  };
+}
+
+function visiblePath(points: AzgaarPoint[], viewport: Viewport, snapshot: AzgaarSnapshot, stageWidth: number, stageHeight: number): boolean {
+  if (!points.length) return false;
+  const bounds = visibleWorldBounds(viewport, snapshot, stageWidth, stageHeight);
+  let minX = points[0].x;
+  let minY = points[0].y;
+  let maxX = points[0].x;
+  let maxY = points[0].y;
+  for (const point of points.slice(1)) {
+    minX = Math.min(minX, point.x);
+    minY = Math.min(minY, point.y);
+    maxX = Math.max(maxX, point.x);
+    maxY = Math.max(maxY, point.y);
+  }
+  return minX <= bounds.right && maxX >= bounds.left && minY <= bounds.bottom && maxY >= bounds.top;
 }
 
 function visibleAtScale(settlement: AzgaarSettlement, scale: number): boolean {
@@ -214,10 +236,15 @@ function syntheticSettlement(settlement: AzgaarSettlement, snapshot: AzgaarSnaps
 export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, onToolChange, onSelectSettlement, onSelectBuilding, onOpenLocation, onMapAction, onZoomChange, customBuildings, onRenameCustomBuilding, onAddCustomBuilding }: AzgaarAtlasEngineProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const cameraRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const zoomReadoutRef = useRef<HTMLDivElement>(null);
+  const zoomPercentRef = useRef<HTMLSpanElement>(null);
+  const zoomLevelRef = useRef<HTMLElement>(null);
   const viewportRef = useRef<Viewport>({ x: 0, y: 0, scale: 1 });
   const panRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const wheelFrameRef = useRef<number | null>(null);
+  const viewportCommitRef = useRef<number | null>(null);
   const wheelIntentRef = useRef({ clientX: 0, clientY: 0, deltaY: 0 });
   const [reloadKey, setReloadKey] = useState(0);
   const [status, setStatus] = useState<InitStatus>("app-init");
@@ -249,6 +276,7 @@ export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, on
 
   useEffect(() => () => {
     if (wheelFrameRef.current !== null) cancelAnimationFrame(wheelFrameRef.current);
+    if (viewportCommitRef.current !== null) window.clearTimeout(viewportCommitRef.current);
   }, []);
 
   const onFrameLoad = (): void => {
@@ -285,11 +313,36 @@ export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, on
     return { x: ((screenX - viewportRef.current.x) / viewportRef.current.scale / bounds.width) * snapshot.width, y: ((screenY - viewportRef.current.y) / viewportRef.current.scale / bounds.height) * snapshot.height };
   };
 
-  const setViewportValue = (next: Viewport, notify = true): void => {
+  const applyViewportToDom = (next: Viewport): Viewport => {
     const clamped = { ...next, scale: clamp(next.scale, 0.72, MAX_ZOOM) };
     viewportRef.current = clamped;
+    cameraRef.current?.style.setProperty("transform", `translate3d(${clamped.x}px, ${clamped.y}px, 0) scale(${clamped.scale})`);
+    if (zoomReadoutRef.current) zoomReadoutRef.current.dataset.zoomLevel = clamped.scale.toFixed(2);
+    if (zoomPercentRef.current) zoomPercentRef.current.textContent = `Scale ${Math.round(clamped.scale * 100)}%`;
+    if (zoomLevelRef.current) zoomLevelRef.current.textContent = `Level ${Math.min(20, Math.max(0, Math.round(Math.log2(clamped.scale) * 4 + 8)))}`;
+    return clamped;
+  };
+
+  const commitViewport = (next: Viewport, notify = true): void => {
+    if (viewportCommitRef.current !== null) {
+      window.clearTimeout(viewportCommitRef.current);
+      viewportCommitRef.current = null;
+    }
+    stageRef.current?.classList.remove("is-camera-moving");
+    const clamped = applyViewportToDom(next);
     setViewport(clamped);
     if (notify) onZoomChange(clamped.scale);
+  };
+
+  const scheduleViewportCommit = (): void => {
+    if (viewportCommitRef.current !== null) window.clearTimeout(viewportCommitRef.current);
+    viewportCommitRef.current = window.setTimeout(() => {
+      viewportCommitRef.current = null;
+      stageRef.current?.classList.remove("is-camera-moving");
+      const clamped = applyViewportToDom(viewportRef.current);
+      setViewport(clamped);
+      onZoomChange(clamped.scale);
+    }, 48);
   };
 
   const zoomAround = (clientX: number, clientY: number, factor: number): void => {
@@ -302,8 +355,9 @@ export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, on
     const screenY = clientY - bounds.top;
     const nextScale = clamp(viewportRef.current.scale * factor, 0.72, MAX_ZOOM);
     const next = { scale: nextScale, x: screenX - (point.x / snapshot!.width) * bounds.width * nextScale, y: screenY - (point.y / snapshot!.height) * bounds.height * nextScale };
-    setViewportValue(next, false);
-    onZoomChange(nextScale);
+    stage.classList.add("is-camera-moving");
+    applyViewportToDom(next);
+    scheduleViewportCommit();
   };
 
   const handleWheel = (event: WheelEvent<HTMLDivElement>): void => {
@@ -332,7 +386,14 @@ export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, on
     if (!panRef.current || panRef.current.pointerId !== event.pointerId) return;
     const next = { ...viewportRef.current, x: viewportRef.current.x + event.clientX - panRef.current.x, y: viewportRef.current.y + event.clientY - panRef.current.y };
     panRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
-    setViewportValue(next, false);
+    stageRef.current?.classList.add("is-camera-moving");
+    applyViewportToDom(next);
+  };
+
+  const finishPointerGesture = (): void => {
+    if (!panRef.current) return;
+    panRef.current = null;
+    commitViewport(viewportRef.current, false);
   };
 
   const handleMapClick = (event: React.MouseEvent<SVGSVGElement>): void => {
@@ -347,6 +408,19 @@ export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, on
   }, [snapshot, world.seed]);
   const stageSize = stageRef.current;
   const visibleSettlements = snapshot && stageSize ? snapshot.settlements.filter((settlement) => visibleAtScale(settlement, viewport.scale) && visibleInMap(settlement, viewport, snapshot, stageSize.clientWidth, stageSize.clientHeight)) : [];
+  const visibleRivers = snapshot && stageSize ? snapshot.rivers.filter((river) => visiblePath(river.points, viewport, snapshot, stageSize.clientWidth, stageSize.clientHeight)) : snapshot?.rivers ?? [];
+  const visibleRoutes = snapshot && stageSize ? snapshot.routes.filter((route) => visiblePath(route.points, viewport, snapshot, stageSize.clientWidth, stageSize.clientHeight)) : snapshot?.routes ?? [];
+  const focusedSettlementId = viewport.scale >= 7 && visibleSettlements.length > 0
+    ? visibleSettlements.find((settlement) => settlement.id === selectedId)?.id ?? visibleSettlements.reduce((closest, settlement) => {
+      const stageWidth = stageSize?.clientWidth ?? 1;
+      const stageHeight = stageSize?.clientHeight ?? 1;
+      const centerX = ((stageWidth / 2 - viewport.x) / viewport.scale / stageWidth) * (snapshot?.width ?? 1);
+      const centerY = ((stageHeight / 2 - viewport.y) / viewport.scale / stageHeight) * (snapshot?.height ?? 1);
+      const closestDistance = Math.hypot(closest.x - centerX, closest.y - centerY);
+      const settlementDistance = Math.hypot(settlement.x - centerX, settlement.y - centerY);
+      return settlementDistance < closestDistance ? settlement : closest;
+    }).id
+    : null;
   const stageStatus = status === "ready" ? "ready" : status === "error" ? "error" : "loading";
   const focusSettlement = (settlement: Settlement): void => {
     onOpenLocation(settlement);
@@ -355,7 +429,7 @@ export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, on
     if (!sourceSettlement || !stage || !snapshot) return;
     const bounds = stage.getBoundingClientRect();
     const scale = Math.max(viewportRef.current.scale, 2.8);
-    setViewportValue({ scale, x: bounds.width / 2 - (sourceSettlement.x / snapshot.width) * bounds.width * scale, y: bounds.height / 2 - (sourceSettlement.y / snapshot.height) * bounds.height * scale });
+    commitViewport({ scale, x: bounds.width / 2 - (sourceSettlement.x / snapshot.width) * bounds.width * scale, y: bounds.height / 2 - (sourceSettlement.y / snapshot.height) * bounds.height * scale });
   };
   const handleBuildingSelect = (building: Building, settlementId: string): void => {
     setSelectedBuilding({ building, settlementId });
@@ -380,24 +454,24 @@ export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, on
 
   return <section className="azgaar-atlas-engine" aria-label="Fantasy atlas map engine" data-init-status={status} data-cell-count={snapshot?.cells.length ?? 0} data-settlement-count={snapshot?.settlements.length ?? 0} data-river-count={snapshot?.rivers.length ?? 0}>
     <iframe key={`${source}:${reloadKey}`} ref={frameRef} className="azgaar-bootstrap-frame" src={source} title="Azgaar data engine" aria-hidden="true" tabIndex={-1} onLoad={onFrameLoad} />
-    <div ref={stageRef} className={`atlas-map-stage is-${stageStatus}`} onWheel={handleWheel} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={() => { panRef.current = null; }} onPointerCancel={() => { panRef.current = null; }}>
+    <div ref={stageRef} className={`atlas-map-stage is-${stageStatus}`} onWheel={handleWheel} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={finishPointerGesture} onPointerCancel={finishPointerGesture}>
       <div className="atlas-map-toolbar">
         <div className="atlas-map-title"><span className="map-stage-kicker">FANTASY ATLAS / {mode === "GM" ? "GAME MASTER" : "PLAYER"}</span><strong>Physical world map</strong><small>{snapshot ? `${snapshot.cells.length.toLocaleString("cs-CZ")} cells · ${snapshot.rivers.length} rivers · ${snapshot.settlements.length} settlements` : "Preparing geography…"}</small></div>
         <div className="atlas-tool-group" aria-label="Map tools">
           {(["select", "road", "marker", "label"] as ToolId[]).map((nextTool) => <button key={nextTool} className={tool === nextTool ? "is-active" : ""} onClick={() => onToolChange(nextTool)} title={nextTool}><Icon name={nextTool === "select" ? "crosshair" : nextTool === "road" ? "route" : nextTool === "marker" ? "pin" : "type"} size={14} /></button>)}
         </div>
       </div>
-      <div className="atlas-camera" style={{ transform: `translate3d(${viewport.x}px, ${viewport.y}px, 0) scale(${viewport.scale})` }}>
+      <div ref={cameraRef} className="atlas-camera" style={{ transform: `translate3d(${viewport.x}px, ${viewport.y}px, 0) scale(${viewport.scale})` }}>
         <canvas ref={canvasRef} className="atlas-terrain-canvas" aria-hidden="true" />
         {snapshot && <svg className="atlas-vector-layer" viewBox={`0 0 ${snapshot.width} ${snapshot.height}`} preserveAspectRatio="none" role="application" aria-label="Physical fantasy atlas" onClick={handleMapClick}>
-          <g className="atlas-detail-terrain">{visibleSettlements.map((settlement) => <SettlementLandscape key={`landscape-${settlement.id}`} settlement={settlement} detail={details.get(settlement.id)} zoom={viewport.scale} />)}</g>
+          <g className="atlas-detail-terrain">{visibleSettlements.filter((settlement) => viewport.scale < 7 || settlement.id === focusedSettlementId).map((settlement) => <SettlementLandscape key={`landscape-${settlement.id}`} settlement={settlement} detail={details.get(settlement.id)} zoom={viewport.scale} />)}</g>
           <g className="atlas-manual-layer">{world.layers.routes && world.routes.filter((route) => route.kind === "custom").map((route) => <path key={route.id} d={smoothPath(route.points.map((point) => ({ x: point.x / 1200 * snapshot.width, y: point.y / 800 * snapshot.height })))} className="atlas-manual-road" />)}{world.layers.notes && world.markers.filter((marker) => marker.id.startsWith("marker-")).map((marker) => <g key={marker.id} transform={`translate(${marker.x / 1200 * snapshot.width} ${marker.y / 800 * snapshot.height})`} className="atlas-manual-marker"><circle r="3.5" /><text x="6" y="3">{marker.label}</text></g>)}</g>
-          <g className="atlas-routes">{snapshot.rivers.map((river) => <path key={river.id} d={smoothPath(river.points)} className="atlas-river" strokeWidth={Math.max(0.9, river.width * 4)} />)}{snapshot.routes.map((route) => <path key={route.id} d={smoothPath(route.points)} className={`atlas-road is-${route.group}`} strokeWidth={route.group === "trails" ? 0.7 : 1.25} />)}</g>
+          <g className="atlas-routes">{visibleRivers.map((river) => <path key={river.id} d={smoothPath(river.points)} className="atlas-river" strokeWidth={Math.max(0.9, river.width * 4)} />)}{visibleRoutes.map((route) => <path key={route.id} d={smoothPath(route.points)} className={`atlas-road is-${route.group}`} strokeWidth={route.group === "trails" ? 0.7 : 1.25} />)}</g>
           <g className="atlas-high-zoom-vegetation">{viewport.scale > 2 && snapshot.cells.filter((cell) => isForestCell(cell) && cell.index % 5 === 0 && visibleCell(cell, viewport, snapshot, stageRef.current)).map((cell) => <TreeCluster key={`trees-${cell.id}`} cell={cell} zoom={viewport.scale} />)}</g>
-          <g className="atlas-settlements">{visibleSettlements.map((settlement) => <SettlementObject key={settlement.id} settlement={settlement} detail={details.get(settlement.id)} zoom={viewport.scale} selected={selectedId === settlement.id} onSelect={onSelectSettlement} onOpen={focusSettlement} onSelectBuilding={(building) => handleBuildingSelect(building, settlement.id)} snapshot={snapshot} customBuildings={customBuildings} />)}</g>
+          <g className="atlas-settlements">{visibleSettlements.map((settlement) => <SettlementObject key={settlement.id} settlement={settlement} detail={details.get(settlement.id)} zoom={viewport.scale} detailed={viewport.scale < 7 || settlement.id === focusedSettlementId} selected={selectedId === settlement.id} onSelect={onSelectSettlement} onOpen={focusSettlement} onSelectBuilding={(building) => handleBuildingSelect(building, settlement.id)} snapshot={snapshot} customBuildings={customBuildings} />)}</g>
         </svg>}
       </div>
-      <div className="atlas-zoom-readout" data-zoom-level={viewport.scale.toFixed(2)}><span>Scale {Math.round(viewport.scale * 100)}%</span><small>Level {Math.min(20, Math.max(0, Math.round(Math.log2(viewport.scale) * 4 + 8)))}</small></div>
+      <div ref={zoomReadoutRef} className="atlas-zoom-readout" data-zoom-level={viewport.scale.toFixed(2)}><span ref={zoomPercentRef}>Scale {Math.round(viewport.scale * 100)}%</span><small ref={zoomLevelRef}>Level {Math.min(20, Math.max(0, Math.round(Math.log2(viewport.scale) * 4 + 8)))}</small></div>
       <div className="atlas-status-pill"><span className={`azgaar-status-dot is-${status}`} />{statusLabel(status)}{status === "ready" && <span className="atlas-status-version">· Azgaar data engine</span>}</div>
       {status === "error" && <div className="atlas-error-card"><strong>Mapa se nepodařila připravit</strong><span>{error}</span><button onClick={() => setReloadKey((value) => value + 1)}><Icon name="refresh" size={14} /> Zkusit znovu</button></div>}
       {status === "ready" && snapshot && <div className="atlas-map-legend"><span><i className="legend-land" /> pevnina</span><span><i className="legend-water" /> voda</span><span><i className="legend-mountain" /> reliéf</span><span><i className="legend-forest" /> les</span></div>}
@@ -429,7 +503,7 @@ function SettlementLandscape({ settlement, detail, zoom }: { settlement: AzgaarS
   </g>;
 }
 
-function SettlementObject({ settlement, detail, zoom, selected, onSelect, onOpen, onSelectBuilding, snapshot, customBuildings }: { settlement: AzgaarSettlement; detail: SettlementDetail | undefined; zoom: number; selected: boolean; onSelect: (settlement: Settlement) => void; onOpen: (settlement: Settlement) => void; onSelectBuilding: (building: Building) => void; snapshot: AzgaarSnapshot; customBuildings: CustomBuilding[] }) {
+function SettlementObject({ settlement, detail, zoom, detailed, selected, onSelect, onOpen, onSelectBuilding, snapshot, customBuildings }: { settlement: AzgaarSettlement; detail: SettlementDetail | undefined; zoom: number; detailed: boolean; selected: boolean; onSelect: (settlement: Settlement) => void; onOpen: (settlement: Settlement) => void; onSelectBuilding: (building: Building) => void; snapshot: AzgaarSnapshot; customBuildings: CustomBuilding[] }) {
   if (!detail) return null;
   const synthetic = syntheticSettlement(settlement, snapshot);
   const detailOpacity = clamp((zoom - 2) / 2.5, 0, 1);
@@ -440,10 +514,12 @@ function SettlementObject({ settlement, detail, zoom, selected, onSelect, onOpen
   const generatedIds = new Set(detail.buildings.map((building) => building.id));
   const buildings = [...detail.buildings.map((building) => overrides.get(building.id) ?? building), ...customBuildings.filter((building) => building.settlementId === settlement.id && !generatedIds.has(building.id))];
   return <g className={`atlas-settlement-object ${selected ? "is-selected" : ""}`} data-map-object="settlement" data-settlement-id={settlement.id} onClick={(event) => { event.stopPropagation(); onSelect(synthetic); onOpen(synthetic); }}>
-    <polygon points={pointsToPath(detail.boundary)} fill="#8b704e" opacity={detailOpacity * 0.14} stroke="#c39163" strokeWidth={0.75} />
-    <g opacity={blockOpacity}>{detail.blocks.map((block, index) => <polygon key={`block-${index}`} points={pointsToPath(block)} fill="#a98a61" opacity="0.45" stroke="#715b46" strokeWidth="0.5" />)}</g>
-    {buildingOpacity > 0.01 && <g opacity={buildingOpacity}>{buildings.map((building) => <BuildingObject key={building.id} building={building} onSelect={onSelectBuilding} />)}</g>}
-    {detail.wall && <polygon points={pointsToPath(detail.wall)} fill="none" stroke="#625242" strokeWidth={Math.max(0.65, 1.2 / Math.max(1, zoom / 3))} opacity={clamp((zoom - 4) / 3, 0, 0.8)} />}
+    {detailed && <>
+      <polygon points={pointsToPath(detail.boundary)} fill="#8b704e" opacity={detailOpacity * 0.14} stroke="#c39163" strokeWidth={0.75} />
+      <g opacity={blockOpacity}>{detail.blocks.map((block, index) => <polygon key={`block-${index}`} points={pointsToPath(block)} fill="#a98a61" opacity="0.45" stroke="#715b46" strokeWidth="0.5" />)}</g>
+      {buildingOpacity > 0.01 && <g opacity={buildingOpacity}>{buildings.map((building) => <BuildingObject key={building.id} building={building} onSelect={onSelectBuilding} />)}</g>}
+      {detail.wall && <polygon points={pointsToPath(detail.wall)} fill="none" stroke="#625242" strokeWidth={Math.max(0.65, 1.2 / Math.max(1, zoom / 3))} opacity={clamp((zoom - 4) / 3, 0, 0.8)} />}
+    </>}
     <g className="atlas-settlement-marker" transform={`translate(${settlement.x} ${settlement.y}) scale(${iconScale})`} data-map-object="settlement-marker">
       <circle r={settlement.capital ? 9 : 6.5} fill={settlement.capital ? "#c47e51" : "#d2b37d"} stroke="#3b3028" strokeWidth="1.6" />
       <path d={settlement.capital ? "M-4 3V-2h8v5M-2-2v-3h4v3" : "M-3 3v-4h6v4"} fill="none" stroke="#3e322a" strokeWidth="1.1" />
@@ -461,3 +537,4 @@ function BuildingObject({ building, onSelect }: { building: LocalBuilding | Buil
     <path d={`M${building.x + building.width * 0.2} ${building.y + building.height * 0.55}h${building.width * 0.22}`} stroke="#eed8ac" strokeWidth="0.42" opacity="0.72" />
   </g>;
 }
+

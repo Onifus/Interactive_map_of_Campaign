@@ -517,6 +517,7 @@ textarea:focus-visible {
   transform-origin: 0 0;
   will-change: transform;
   contain: layout paint;
+  backface-visibility: hidden;
 }
 
 .atlas-terrain-canvas,
@@ -530,6 +531,13 @@ textarea:focus-visible {
 
 .atlas-terrain-canvas { pointer-events: none; }
 .atlas-vector-layer { overflow: visible; }
+
+/* Wheel/pan uses an imperative camera transform. Keep expensive vector effects
+   off the moving layer; the full atlas styling returns when the gesture settles. */
+.atlas-map-stage.is-camera-moving .atlas-vector-layer { shape-rendering: optimizeSpeed; }
+.atlas-map-stage.is-camera-moving .atlas-river,
+.atlas-map-stage.is-camera-moving .settlement-primary-road { filter: none; }
+.atlas-map-stage.is-camera-moving .atlas-settlement-label { paint-order: normal; stroke-width: 1.2px; }
 
 .atlas-map-toolbar {
   position: absolute;
@@ -1609,3 +1617,4 @@ textarea:focus-visible {
     width: 145px;
   }
 }
+

@@ -43,6 +43,8 @@
 - [x] Seamless world-to-city LOD with no scene swap
 - [x] Canvas terrain renderer with deterministic coast, islands, relief and forest detail
 - [x] Viewport culling for dense settlement geometry
+- [x] Imperative camera transform and settled-gesture LOD commit for responsive wheel zoom
+- [x] Route culling and focused-city deep-zoom geometry budget
 - [ ] IndexedDB project store and migration layer
 - [ ] Spatial index for large worlds
 - [ ] Worker-backed generation
@@ -60,3 +62,4 @@
 - [ ] Export Studio edits back to an Azgaar-compatible map without dropping GM-only data
 - [ ] Add spatial tiles/LOD coordination for the shared data model
 - [ ] Add village, city, fortress, forest, mountain and coastline fixture assertions
+

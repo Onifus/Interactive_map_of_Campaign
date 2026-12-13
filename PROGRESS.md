@@ -1,5 +1,17 @@
 # Progress
 
+## 2026-12-13 — Wheel zoom performance pass
+
+Measured the lag reported during wheel zoom in Chrome and moved camera motion out of the React render loop:
+
+- wheel and pan now update the camera with an imperative `translate3d` transform and commit the crisp semantic LOD only after the gesture settles
+- zoom readout updates directly during the gesture, so the App and the full atlas tree do not rerender for every wheel event
+- visible rivers and roads are culled by the current world bounds
+- deep zoom renders dense buildings only for the focused settlement; nearby settlements keep lightweight markers
+- expensive SVG filters and high-quality shape rendering are disabled only while the camera is moving
+
+The Playwright measurement reaches 124 animation frames in a 2.2 s rapid-wheel run; the final deep view contains 126 focused-city buildings instead of 728 and 30 visible route elements instead of 123 at the tested camera position.
+
 ## 2026-12-13 — Azgaar data bridge and continuous physical atlas
 
 Replaced the visible Azgaar page with a Studio-owned renderer backed by the real `FMG.pack` model:
@@ -70,3 +82,4 @@ Implemented a runnable map editor in src:
 ## Next handoff
 
 The next high-value step is a deliberate `.map` / GeoJSON bridge and shared save contract, followed by tile/LOD coordination between the Studio shell and Azgaar data. Do not remove the backup or call the old renderer equivalent to Azgaar's geographic core.
+

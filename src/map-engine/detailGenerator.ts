@@ -106,8 +106,10 @@ export function makeSettlementDetail(settlement: AzgaarSettlement, seed: number,
   const buildings: LocalBuilding[] = [];
   const gardens: AzgaarPoint[][] = [];
   const fields: AzgaarPoint[][] = [];
-  const rows = settlement.capital ? 7 : settlement.group === "city" ? 5 : 3;
-  const columns = settlement.capital ? 8 : settlement.group === "city" ? 6 : 4;
+  // Keep the capital readable at deep zoom. A dense 7×8×4 layout created
+  // hundreds of SVG roofs that looked noisy and made the settled frame hitch.
+  const rows = settlement.capital ? 6 : settlement.group === "city" ? 5 : 3;
+  const columns = settlement.capital ? 7 : settlement.group === "city" ? 6 : 4;
   for (let row = 0; row < rows; row += 1) {
     for (let column = 0; column < columns; column += 1) {
       const x = (column - (columns - 1) / 2) * radius * 0.2 + (random() - 0.5) * radius * 0.08;
@@ -116,7 +118,7 @@ export function makeSettlementDetail(settlement: AzgaarSettlement, seed: number,
       const blockHeight = radius * (0.1 + random() * 0.04);
       const block = polygon(rotate({ x, y }), blockWidth, blockHeight, 4, random);
       blocks.push(block);
-      const houses = settlement.capital ? 4 : settlement.group === "city" ? 3 : 2;
+      const houses = settlement.capital ? 3 : settlement.group === "city" ? 3 : 2;
       for (let house = 0; house < houses; house += 1) {
         const buildingWidth = Math.max(1.7, radius * (0.035 + random() * 0.025));
         const buildingHeight = Math.max(1.4, radius * (0.026 + random() * 0.018));
@@ -147,3 +149,4 @@ export function makeSettlementDetail(settlement: AzgaarSettlement, seed: number,
   const gates = wall ? [wall[0], wall[Math.floor(wall.length / 2)], wall[Math.floor(wall.length * 0.75)]] : [];
   return { radius, boundary, primaryRoads, secondaryRoads, blocks, buildings, gardens, fields, wall, gates };
 }
+

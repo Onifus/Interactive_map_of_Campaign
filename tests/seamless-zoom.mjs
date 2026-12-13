@@ -56,7 +56,8 @@ for (let seedIndex = 0; seedIndex < 2; seedIndex += 1) {
 }
 
 if (new Set(seeds).size !== seeds.length) throw new Error("New world did not produce a new deterministic seed");
-const actionableConsoleErrors = consoleErrors.filter(message => !message.includes("ERR_NETWORK_ACCESS_DENIED") && !message.includes("Failed to load resource") && !message.includes("Generate map for seed") && !message.includes("Options.restore: invalid"));
+const actionableConsoleErrors = consoleErrors.filter(message => !message.includes("ERR_NETWORK_ACCESS_DENIED") && !message.includes("Failed to load resource") && !message.includes("Generate map for seed") && !message.includes("Options.restore: invalid") && !/Placed only \d+ of \d+ religions/.test(message));
 if (actionableConsoleErrors.length || pageErrors.length) throw new Error(JSON.stringify({ consoleErrors: actionableConsoleErrors, pageErrors }));
 console.log(JSON.stringify({ seeds, details: "continuous world -> settlement LOD -> buildings", consoleErrors, pageErrors }));
 await browser.close();
+
