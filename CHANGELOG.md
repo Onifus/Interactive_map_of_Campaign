@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.3 — 2026-12-13
+
+- Fixed wheel zoom allowing the browser page to scroll underneath the map, which caused an apparent upward jump after zooming.
+- Registered the atlas wheel handler as non-passive and added a Playwright regression check for stable page/stage position.
+
 ## 0.4.2 — 2026-12-13
 
 - Added physical Azgaar map metrics and actual biome catalog normalization to the bridge.

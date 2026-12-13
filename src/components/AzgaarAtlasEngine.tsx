@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent, type WheelEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import type { Building, CustomBuilding, MapStyle, Mode, Point, Settlement, ToolId, WorldData } from "../types";
 import { extractAzgaarSnapshot } from "../map-engine/azgaar/bridge";
 import type { AzgaarCell, AzgaarPoint, AzgaarSettlement, AzgaarSnapshot } from "../map-engine/azgaar/types";
@@ -301,6 +301,7 @@ export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, on
   const wheelFrameRef = useRef<number | null>(null);
   const viewportCommitRef = useRef<number | null>(null);
   const wheelIntentRef = useRef({ clientX: 0, clientY: 0, deltaY: 0 });
+  const wheelHandlerRef = useRef<(event: globalThis.WheelEvent) => void>(() => undefined);
   const [reloadKey, setReloadKey] = useState(0);
   const [status, setStatus] = useState<InitStatus>("app-init");
   const [error, setError] = useState("");
@@ -458,7 +459,7 @@ export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, on
     scheduleViewportCommit();
   };
 
-  const handleWheel = (event: WheelEvent<HTMLDivElement>): void => {
+  const handleWheel = (event: globalThis.WheelEvent): void => {
     wheelIntentRef.current.clientX = event.clientX;
     wheelIntentRef.current.clientY = event.clientY;
     wheelIntentRef.current.deltaY += event.deltaY;
@@ -471,6 +472,22 @@ export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, on
       zoomAround(intent.clientX, intent.clientY, clamp(Math.pow(1.0018, -deltaY), 0.82, 1.22));
     });
   };
+
+  wheelHandlerRef.current = handleWheel;
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const onWheel = (event: globalThis.WheelEvent): void => {
+      // React's delegated wheel handler can be passive in Chromium. Register
+      // this listener explicitly so the map can own the gesture and prevent
+      // the page from moving underneath the camera.
+      if (event.cancelable) event.preventDefault();
+      wheelHandlerRef.current(event);
+    };
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    return () => stage.removeEventListener("wheel", onWheel);
+  }, []);
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>): void => {
     if (event.button !== 0 || tool !== "select") return;
@@ -585,7 +602,7 @@ export function AzgaarAtlasEngine({ world, selectedId, mode, styleMode, tool, on
 
   return <section className="azgaar-atlas-engine" aria-label="Fantasy atlas map engine" data-init-status={status} data-cell-count={snapshot?.cells.length ?? 0} data-settlement-count={snapshot?.settlements.length ?? 0} data-river-count={snapshot?.rivers.length ?? 0} data-tile-count={visibleTiles.length} data-tile-level={snapshot ? tileManagerRef.current.getDetailLevel(viewport.scale) : 0} data-detail-cache-size={detailCacheRef.current.size} data-detail-revision={detailRevision} data-init-duration={initDuration} data-world-width-km={snapshot?.metrics.worldWidthKm ?? 0} data-meters-per-world-unit={snapshot?.metrics.metersPerWorldUnit ?? 0} data-meters-per-pixel={metersPerPixel(snapshot, viewport.scale, stageSize?.clientWidth ?? 1).toFixed(4)} data-render-mode="viewport-canvas-plus-svg">
     <iframe key={`${source}:${reloadKey}`} ref={frameRef} className="azgaar-bootstrap-frame" src={source} title="Azgaar data engine" aria-hidden="true" tabIndex={-1} onLoad={onFrameLoad} />
-    <div ref={stageRef} className={`atlas-map-stage is-${stageStatus}`} onWheel={handleWheel} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={finishPointerGesture} onPointerCancel={finishPointerGesture}>
+    <div ref={stageRef} className={`atlas-map-stage is-${stageStatus}`} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={finishPointerGesture} onPointerCancel={finishPointerGesture}>
       <div className="atlas-map-toolbar">
         <div className="atlas-map-title"><span className="map-stage-kicker">FANTASY ATLAS / {mode === "GM" ? "GAME MASTER" : "PLAYER"}</span><strong>Physical world map</strong><small>{snapshot ? `${snapshot.cells.length.toLocaleString("cs-CZ")} cells · ${snapshot.rivers.length} rivers · ${snapshot.settlements.length} settlements` : "Preparing geography…"}</small></div>
         <div className="atlas-tool-group" aria-label="Map tools">

@@ -45,6 +45,7 @@
 - [x] Canvas terrain renderer with deterministic coast, islands, relief and forest detail
 - [x] Viewport culling for dense settlement geometry
 - [x] Imperative camera transform and settled-gesture LOD commit for responsive wheel zoom
+- [x] Non-passive wheel capture preventing page scroll during camera zoom
 - [x] Route culling and focused-city deep-zoom geometry budget
 - [x] Physical world metrics and metre-per-pixel zoom readout
 - [x] Viewport terrain rendering with stable spatial tile descriptors and neighbor preload bounds

@@ -81,6 +81,12 @@ const performancePromise = page.evaluate(() => new Promise(resolve => {
   };
   requestAnimationFrame(tick);
 }));
+const wheelBaseline = { scrollY: await page.evaluate(() => window.scrollY), stageY: (await stage.boundingBox())?.y ?? 0 };
+await page.mouse.move(stageBox.x + stageBox.width / 2, stageBox.y + stageBox.height / 2);
+await page.mouse.wheel(0, -180);
+await page.waitForTimeout(140);
+const wheelAfter = { scrollY: await page.evaluate(() => window.scrollY), stageY: (await stage.boundingBox())?.y ?? 0 };
+if (wheelAfter.scrollY !== wheelBaseline.scrollY || Math.abs(wheelAfter.stageY - wheelBaseline.stageY) > 0.5) throw new Error(`Wheel zoom moved the page: ${JSON.stringify({ wheelBaseline, wheelAfter })}`);
 for (let index = 0; index < 12; index += 1) {
   await page.mouse.move(stageBox.x + stageBox.width / 2, stageBox.y + stageBox.height / 2);
   await page.mouse.wheel(0, -420);

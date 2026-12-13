@@ -1,5 +1,15 @@
 # Progress
 
+## 2026-12-13 — Wheel anchor and page-scroll lock
+
+Fixed the remaining zoom jump reported during wheel navigation:
+
+- wheel input is now captured by an explicit non-passive listener, so Chromium cannot scroll the page underneath the atlas while the camera zooms
+- the existing cursor-centered viewport math remains the single source of truth; React only receives the settled viewport commit
+- Playwright now asserts that wheel zoom leaves both `window.scrollY` and the map stage's vertical position unchanged
+
+TypeScript, Vite production build, continuous-atlas Playwright coverage and the full Azgaar acceptance flow pass after the fix.
+
 ## 2026-12-13 — Physical scale, viewport rendering and lazy detail slice
 
 Implemented the first audit-driven map-core refactor without replacing the Azgaar/React/TypeScript foundation:
