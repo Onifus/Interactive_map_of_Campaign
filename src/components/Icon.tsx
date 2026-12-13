@@ -32,7 +32,8 @@ export type IconName =
   | "castle"
   | "more"
   | "check"
-  | "external";
+  | "external"
+  | "refresh";
 
 interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
@@ -114,8 +115,11 @@ export function Icon({ name, size = 18, ...props }: IconProps) {
         return <path {...common} d="m5 12.5 4.2 4.2L19 7" />;
       case "external":
         return <><path {...common} d="M14 4h6v6M20 4l-9 9" /><path {...common} d="M18 13v5H5V5h5" /></>;
+      case "refresh":
+        return <><path {...common} d="M19 8.5A7.5 7.5 0 1 0 19.2 15" /><path {...common} d="M19 4.5v4h-4" /></>;
     }
   })();
 
   return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...props}>{content}</svg>;
 }
+

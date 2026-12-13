@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createNewWorld, initialWorld } from "./data";
 import { Inspector } from "./components/Inspector";
+import { AzgaarMapEngine } from "./components/AzgaarMapEngine";
 import { Icon } from "./components/Icon";
 import { LeftRail } from "./components/LeftRail";
 import { MapCanvas } from "./components/MapCanvas";
 import { StatusBar } from "./components/StatusBar";
 import { TopBar } from "./components/TopBar";
 import { downloadWorld, loadWorld, normalizeWorld, saveWorld } from "./storage";
-import type { Building, LayerId, MapLevel, MapStyle, Mode, Point, Settlement, ToolId, WorldData } from "./types";
+import type { Building, LayerId, MapEngine, MapLevel, MapStyle, Mode, Point, Settlement, ToolId, WorldData } from "./types";
 import "./styles.css";
 
 type SidebarPanel = "inspector" | "layers";
@@ -47,6 +48,7 @@ export default function App() {
   const [tool, setTool] = useState<ToolId>("select");
   const [mode, setMode] = useState<Mode>("GM");
   const [mapStyle, setMapStyle] = useState<MapStyle>("ink");
+  const [mapEngine, setMapEngine] = useState<MapEngine>("azgaar");
   const [activePanel, setActivePanel] = useState<SidebarPanel>("inspector");
   const [query, setQuery] = useState("");
   const [zoom, setZoom] = useState(1);
@@ -239,7 +241,9 @@ export default function App() {
         query={query}
         searchResults={searchResults}
         savedLabel={savedLabel}
+        engine={mapEngine}
         onModeChange={setMode}
+        onEngineChange={setMapEngine}
         onStyleChange={setMapStyle}
           onLevelChange={(nextLevel) => {
           setLevel(nextLevel === "location" ? "world" : nextLevel);
@@ -253,8 +257,8 @@ export default function App() {
         }}
         onImport={handleImport}
       />
-      <div className="workspace">
-        <LeftRail
+      <div className={`workspace ${mapEngine === "azgaar" ? "is-engine-workspace" : ""}`}>
+        {mapEngine === "studio" && <LeftRail
           tool={tool}
           activePanel={activePanel}
           onToolChange={(nextTool) => {
@@ -267,8 +271,8 @@ export default function App() {
           onRedo={redo}
           canUndo={undoStack.length > 0}
           canRedo={redoStack.length > 0}
-        />
-        <main className="map-column">
+        />}
+        {mapEngine === "azgaar" ? <main className="engine-column"><AzgaarMapEngine seed={world.seed} /></main> : <main className="map-column">
           <MapCanvas
             world={world}
             level={level}
@@ -288,8 +292,8 @@ export default function App() {
             onZoomChange={handleZoomChange}
           />
           <StatusBar level={level} tool={tool} zoom={zoom} worldName={world.name} mode={mode} />
-        </main>
-        <Inspector
+        </main>}
+        {mapEngine === "studio" && <Inspector
           world={world}
           selected={selectedSettlement}
           activePanel={activePanel}
@@ -299,9 +303,10 @@ export default function App() {
           onOpenLocation={handleOpenLocation}
           onToggleLayer={handleToggleLayer}
           onClearSelection={() => setSelectedId("")}
-        />
+        />}
       </div>
       {toast && <div className="toast"><Icon name="check" size={15} /> {toast}</div>}
     </div>
   );
 }
+

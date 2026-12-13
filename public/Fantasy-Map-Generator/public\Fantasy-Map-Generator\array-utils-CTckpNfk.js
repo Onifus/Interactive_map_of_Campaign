@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-COiEfhsA.js";var t=e({TYPED_ARRAY_MAX:()=>a,groupByValue:()=>i,last:()=>n,unique:()=>r}),n=e=>e[e.length-1],r=e=>[...new Set(e)],i=e=>{let t=new Map;for(let[n,r]of e){let e=t.get(r);e?e.push(n):t.set(r,[n])}return t},a={INT8:127,UINT8:255,UINT16:65535,UINT32:4294967295};export{r as a,n as i,t as n,i as r,a as t};

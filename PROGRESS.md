@@ -1,5 +1,19 @@
 # Progress
 
+## 2026-12-13 — Azgaar map core vertical slice
+
+Stopped extending the compact procedural renderer as if it were the final geographic engine. The app now boots with a locally embedded build of Azgaar's Fantasy Map Generator v1.162.0 as the default map core:
+
+- real Azgaar generation pipeline for heightmap, coastline, hydrology, biomes, political regions, settlements and routes
+- real SVG map renderer and continuous viewport zoom/editing inside the embedded runtime
+- deterministic Studio seed passed into the embedded generator
+- Studio shell retained as an explicit fallback through the `Studio shell` switch
+- local MIT/source/license documentation in `AZGAAR_INTEGRATION.md`
+- a backup of the previous core at `backups/map-core-before-azgaar-2026-12-13`
+- Playwright vertical-slice evidence: 11 screenshots covering world, zoom levels, neighbor pan, edit, save/reload and a different seed
+
+This is the first engine integration slice, not the finished shared data bridge. The Azgaar runtime currently owns its map state and editors; importing/exporting `.map` data into the Studio schema remains a separate compatibility stage.
+
 ## 2026-12-13 — map core revision
 
 Reworked the map core around one continuous global coordinate space:
@@ -40,4 +54,5 @@ Implemented a runnable map editor in src:
 
 ## Next handoff
 
-The next high-value step is to move the renderer and generators into feature modules, then add worker-backed tile generation and richer hydrology. The current terrain is deterministic and continuous, but it remains a compact procedural atlas rather than a full hydrological simulation.
+The next high-value step is a deliberate `.map` / GeoJSON bridge and shared save contract, followed by tile/LOD coordination between the Studio shell and Azgaar data. Do not remove the backup or call the old renderer equivalent to Azgaar's geographic core.
+

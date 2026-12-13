@@ -9,6 +9,7 @@ export type LayerId =
   | "notes";
 export type Mode = "GM" | "Player";
 export type MapStyle = "ink" | "parchment";
+export type MapEngine = "azgaar" | "studio";
 
 export interface Point {
   x: number;
@@ -84,3 +85,4 @@ export interface WorldData {
   markers: WorldMarker[];
   layers: Record<LayerId, boolean>;
 }
+

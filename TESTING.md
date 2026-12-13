@@ -12,6 +12,7 @@
 - Playwright selected-city rendering pass — passed: only the focused settlement mounts dense building blocks; unselected settlements keep lightweight footprints.
 - Playwright city streets/buildings pass — passed: city base masks the underlying forest, major/ring streets render, and dense roofed buildings remain visible at 480%.
 - Playwright continuous-atlas regression — passed: two generated seeds, cursor-centered wheel zoom, same-world settlement LOD, connected road paths, selectable buildings, reload persistence and zero console/page errors.
+- Playwright Azgaar vertical slice — passed: actual generated heightmap, coastline, rivers, biomes, states, routes, settlements and relief; six zoom screenshots, zoom-out, neighbor pan, marker edit, browser-storage save, reload and different-seed generation. Evidence: `azgaar-engine-evidence-2/` outside the repository.
 
 ## Manual acceptance checks
 
@@ -47,4 +48,6 @@ Verified in the running Vite app through native Chrome at 150% browser zoom:
 - Touch gestures
 - Spatial performance with thousands of objects
 - .map compatibility and GeoJSON export
-- Automated village, fortress, forest, mountain and coastline fixtures beyond the two-seed settlement flow
+- Shared Studio/Azgaar `.map` compatibility and GeoJSON export
+- Automated village, fortress, forest, mountain and coastline fixtures beyond the Azgaar layer presence checks
+

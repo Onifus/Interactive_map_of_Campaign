@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — 2026-12-13
+
+- Changed the default map core to an embedded Azgaar Fantasy Map Generator v1.162.0 runtime.
+- Added the `Azgaar core` / `Studio shell` engine switch so the previous editor remains a reversible fallback.
+- Passed the Studio seed into the real generator and added a readiness check that waits for the generator loading layer to finish.
+- Added upstream source, MIT license and integration documentation.
+- Added a Playwright vertical-slice suite with 11 screenshots, geographic layer checks, edit/save/reload and different-seed coverage.
+- Documented that the shared `.map` / GeoJSON bridge is still pending.
+
 ## 0.2.0 — 2026-12-13
 
 - Replaced the separate world/location renderer path with one continuous global atlas.
@@ -37,3 +46,4 @@
 - Rebalanced city LOD toward many smaller building blocks instead of a few oversized rectangles.
 - Limited dense city geometry to the focused settlement while keeping lightweight silhouettes for other settlements.
 - Added a city ground mask, ring roads, radial streets and roofed building parcels to the focused settlement LOD.
+

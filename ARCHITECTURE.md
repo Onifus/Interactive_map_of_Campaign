@@ -1,8 +1,12 @@
 # Architecture
 
-The current map core follows a continuous-atlas model:
+The current application has two explicit map engines. The default is the real Azgaar runtime; the previous compact renderer remains an explicit fallback:
 
-world data -> deterministic terrain/generation -> canvas terrain + SVG data overlay -> editor shell
+Studio seed -> embedded Azgaar generator -> Azgaar geographic model -> Azgaar SVG renderer/editor
+
+Fallback path:
+
+Studio world data -> deterministic terrain/generation -> canvas terrain + SVG data overlay -> Studio shell
 
 ## Current modules
 
@@ -17,6 +21,8 @@ world data -> deterministic terrain/generation -> canvas terrain + SVG data over
 - src/components/LeftRail.tsx — tool selection and editor commands.
 - src/components/TopBar.tsx — navigation, search, project actions and modes.
 - src/App.tsx — composition, history, persistence and mutation orchestration.
+- src/components/AzgaarMapEngine.tsx — same-origin embedded Azgaar runtime, seed handoff and readiness chrome.
+- public/Fantasy-Map-Generator/ — built Azgaar v1.162.0 runtime kept separate from Studio React modules.
 
 ## Coordinate system
 
@@ -24,7 +30,7 @@ All map content is authored in a 1200 x 800 world coordinate space. The map canv
 
 ## Extension boundary
 
-The next generation of the codebase should move mutators into feature modules:
+The next generation of the codebase should move mutators into feature modules and establish a shared geographic data contract:
 
 - features/world for world data and migrations
 - features/generation for deterministic generators
@@ -33,4 +39,5 @@ The next generation of the codebase should move mutators into feature modules:
 - features/encyclopedia for linked records
 - services/persistence for IndexedDB and import adapters
 
-The current implementation follows that separation for terrain generation and rendering. The remaining architectural work is worker-backed generation, spatial indexing and a migration layer for richer hydrology. Azgaar remains an adapter candidate rather than a runtime renderer.
+The current implementation follows the separation in the Studio fallback and preserves Azgaar's own state/generator/editor/renderer boundary in the embedded runtime. The remaining architectural work is the `.map` / GeoJSON adapter, provenance-safe regeneration, worker-backed generation and spatial indexing. Until that bridge exists, the two engines intentionally do not pretend to share all object edits.
+

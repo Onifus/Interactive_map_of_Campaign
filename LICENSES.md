@@ -5,7 +5,8 @@
 - Repository: https://github.com/Azgaar/Fantasy-Map-Generator
 - License: MIT
 - The project documents a separation between state, generators, editors and renderers.
-- No Azgaar source code is copied into this first iteration. Future adapters must preserve the MIT copyright notice and license text.
+- A built v1.162.0 runtime is embedded under `public/Fantasy-Map-Generator/`; its upstream source and license are documented in `AZGAAR_INTEGRATION.md` and `FWS-INTEGRATION-NOTICE.txt`.
+- Future adapters must preserve the MIT copyright notice and license text.
 
 ## Watabou TownGeneratorOS
 
@@ -17,3 +18,4 @@
 ## Generated design reference
 
 The initial UI direction was generated as a private visual concept for this project. It is not shipped as a runtime dependency; the map visuals are code-native SVG and CSS.
+

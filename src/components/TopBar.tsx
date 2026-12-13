@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import type { MapLevel, MapStyle, Mode, Settlement } from "../types";
+import type { MapEngine, MapLevel, MapStyle, Mode, Settlement } from "../types";
 import { Icon } from "./Icon";
 
 interface TopBarProps {
@@ -10,7 +10,9 @@ interface TopBarProps {
   query: string;
   searchResults: Settlement[];
   savedLabel: string;
+  engine: MapEngine;
   onModeChange: (mode: Mode) => void;
+  onEngineChange: (engine: MapEngine) => void;
   onStyleChange: (style: MapStyle) => void;
   onLevelChange: (level: MapLevel) => void;
   onQueryChange: (query: string) => void;
@@ -27,7 +29,9 @@ export function TopBar({
   query,
   searchResults,
   savedLabel,
+  engine,
   onModeChange,
+  onEngineChange,
   onStyleChange,
   onLevelChange,
   onQueryChange,
@@ -55,6 +59,11 @@ export function TopBar({
         <Icon name="chevron" size={13} />
         <button className={level === "location" ? "is-current" : ""} onClick={() => onLevelChange("location")}>Aurelia</button>
       </nav>
+
+      <div className="engine-toggle" aria-label="Map engine">
+        <button className={engine === "azgaar" ? "is-active" : ""} onClick={() => onEngineChange("azgaar")} title="Use the integrated Azgaar map generator">Azgaar core</button>
+        <button className={engine === "studio" ? "is-active" : ""} onClick={() => onEngineChange("studio")} title="Use the Fantasy World Studio editor">Studio shell</button>
+      </div>
 
       <div className="topbar-spacer" />
 
@@ -114,3 +123,4 @@ export function TopBar({
     </header>
   );
 }
+

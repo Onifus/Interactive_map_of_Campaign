@@ -1,0 +1,6 @@
+Embedded runtime: Azgaar's Fantasy Map Generator v1.162.0
+Source: https://github.com/Azgaar/Fantasy-Map-Generator
+License: MIT
+
+This runtime is embedded by Fantasy World Studio as the map-generation core.
+
